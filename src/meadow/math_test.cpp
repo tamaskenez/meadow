@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <limits>
+
 namespace
 {
 void expectDoubleEq(pair<double, double> a, pair<double, double> b)
@@ -367,4 +370,141 @@ TEST(math, RunningStat_reset)
     EXPECT_EQ(rs.count(), 1u);
     EXPECT_DOUBLE_EQ(rs.mean(), 8.0);
     EXPECT_DOUBLE_EQ(rs.max(), 8.0);
+}
+
+TEST(math, divide_and_floor)
+{
+    for (int i = -9; i <= 9; ++i) {
+        for (int j = -9; j <= 9; ++j) {
+            if (j == 0) {
+                continue;
+            }
+            EXPECT_EQ(divide_and_floor(i, j), ifloor<int>(ifcast<double>(i) / ifcast<double>(j)));
+        }
+    }
+}
+
+TEST(math, divide_and_round_upwards)
+{
+    EXPECT_EQ(divide_and_round_upwards(10, 4), 3);
+    EXPECT_EQ(divide_and_round_upwards(-10, 4), -2);
+    for (int i = -9; i <= 9; ++i) {
+        for (int j = -9; j <= 9; ++j) {
+            if (j == 0) {
+                continue;
+            }
+            const auto actual = divide_and_round_upwards(i, j);
+            const auto expected = ifloor<int>(ifcast<double>(i) / ifcast<double>(j) + 0.5);
+            EXPECT_EQ(actual, expected);
+        }
+    }
+}
+
+TEST(math, divide_and_round_away)
+{
+    EXPECT_EQ(divide_and_round_away(10, 4), 3);
+    EXPECT_EQ(divide_and_round_away(-10, 4), -3);
+    for (int i = -9; i <= 9; ++i) {
+        for (int j = -9; j <= 9; ++j) {
+            if (j == 0) {
+                continue;
+            }
+            const auto actual = divide_and_round_away(i, j);
+            const auto expected = iround<int>(ifcast<double>(i) / ifcast<double>(j));
+            EXPECT_EQ(actual, expected);
+        }
+    }
+}
+
+namespace
+{
+template<class X, class Y>
+concept can_divide_and_floor = requires(X x, Y y) { divide_and_floor(x, y); };
+
+template<class X, class Y>
+concept can_divide_and_round_upwards = requires(X x, Y y) { divide_and_round_upwards(x, y); };
+
+template<class X, class Y>
+concept can_divide_and_round_away = requires(X x, Y y) { divide_and_round_away(x, y); };
+} // namespace
+
+TEST(math, integer_division_signedness_and_types)
+{
+    static_assert(!can_divide_and_floor<int, unsigned>);
+    static_assert(!can_divide_and_floor<unsigned, int>);
+    static_assert(!can_divide_and_round_upwards<int, unsigned>);
+    static_assert(!can_divide_and_round_away<long long, unsigned>);
+    static_assert(can_divide_and_floor<short, long long>);
+    static_assert(can_divide_and_floor<unsigned char, unsigned>);
+
+    static_assert(std::is_same_v<decltype(divide_and_floor(short(-7), 2LL)), long long>);
+    EXPECT_EQ(divide_and_floor(short(-7), 2LL), -4LL);
+    EXPECT_EQ(divide_and_round_away(short(-7), 2LL), -4LL);
+    EXPECT_EQ(divide_and_round_upwards(short(-7), 2LL), -3LL);
+
+    // Usable in constant expressions.
+    static_assert(divide_and_floor(-7, 2) == -4);
+    static_assert(divide_and_round_upwards(-7, 2) == -3);
+    static_assert(divide_and_round_away(-7, 2) == -4);
+}
+
+TEST(math, integer_division_unsigned)
+{
+    for (unsigned i = 0; i <= 19; ++i) {
+        for (unsigned j = 1; j <= 9; ++j) {
+            const double d = ifcast<double>(i) / ifcast<double>(j);
+            EXPECT_EQ(divide_and_floor(i, j), ifloor<unsigned>(d));
+            EXPECT_EQ(divide_and_round_upwards(i, j), ifloor<unsigned>(d + 0.5));
+            EXPECT_EQ(divide_and_round_away(i, j), iround<unsigned>(d));
+        }
+    }
+    constexpr auto umax = std::numeric_limits<unsigned>::max();
+    EXPECT_EQ(divide_and_floor(umax, 2u), 2147483647u);
+    EXPECT_EQ(divide_and_round_upwards(umax, 2u), 2147483648u);
+    EXPECT_EQ(divide_and_round_away(umax, 2u), 2147483648u);
+    EXPECT_EQ(divide_and_round_away(umax, umax), 1u);
+    EXPECT_EQ(divide_and_round_away(umax / 2, umax), 0u);
+    EXPECT_EQ(divide_and_round_away(umax / 2 + 1, umax), 1u);
+}
+
+TEST(math, integer_division_limits)
+{
+    constexpr int imin = std::numeric_limits<int>::min();
+    constexpr int imax = std::numeric_limits<int>::max();
+
+    EXPECT_EQ(divide_and_floor(imin, 2), -1073741824);
+    EXPECT_EQ(divide_and_floor(imin + 1, 2), -1073741824);
+    EXPECT_EQ(divide_and_floor(imax, 2), 1073741823);
+    EXPECT_EQ(divide_and_floor(imin, -2), 1073741824);
+    EXPECT_EQ(divide_and_floor(imax, -1), -imax);
+    EXPECT_EQ(divide_and_floor(5, imin), -1);
+    EXPECT_EQ(divide_and_floor(-5, imin), 0);
+    EXPECT_EQ(divide_and_floor(imin, imin), 1);
+    EXPECT_EQ(divide_and_floor(imax, imin), -1);
+    EXPECT_EQ(divide_and_floor(imin, imax), -2);
+
+    EXPECT_EQ(divide_and_round_upwards(imax, 4), 536870912);
+    EXPECT_EQ(divide_and_round_away(imax, 4), 536870912);
+    EXPECT_EQ(divide_and_round_away(imin, 4), -536870912);
+    EXPECT_EQ(divide_and_round_away(imin + 2, 4), -536870912);
+    EXPECT_EQ(divide_and_round_upwards(imin + 2, 4), -536870911);
+    EXPECT_EQ(divide_and_round_away(imax, imin), -1);
+    EXPECT_EQ(divide_and_round_upwards(imax, imin), -1);
+    EXPECT_EQ(divide_and_round_away(imin, imax), -1);
+    EXPECT_EQ(divide_and_round_away(imin, imin), 1);
+    EXPECT_EQ(divide_and_round_away(-1073741824, imin), 1);
+    EXPECT_EQ(divide_and_round_upwards(-1073741824, imin), 1);
+    EXPECT_EQ(divide_and_round_away(1073741824, imin), -1);
+    EXPECT_EQ(divide_and_round_upwards(1073741824, imin), 0);
+    EXPECT_EQ(divide_and_round_away(1073741823, imin), 0);
+
+    constexpr int64_t lmin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t lmax = std::numeric_limits<int64_t>::max();
+    EXPECT_EQ(divide_and_floor(lmin, int64_t(3)), INT64_C(-3074457345618258603));
+    EXPECT_EQ(divide_and_round_away(lmin, int64_t(3)), INT64_C(-3074457345618258603));
+    EXPECT_EQ(divide_and_round_upwards(lmin, int64_t(3)), INT64_C(-3074457345618258603));
+    EXPECT_EQ(divide_and_floor(lmax, lmin), -1);
+    EXPECT_EQ(divide_and_round_away(lmax, int64_t(2)), lmax / 2 + 1);
+    EXPECT_EQ(divide_and_round_upwards(lmin + 1, int64_t(2)), lmin / 2 + 1);
+    EXPECT_EQ(divide_and_round_away(lmin + 1, int64_t(2)), lmin / 2);
 }

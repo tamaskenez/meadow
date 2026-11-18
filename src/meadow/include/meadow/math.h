@@ -7,6 +7,7 @@
 #include <cmath>
 #include <concepts>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -83,6 +84,99 @@ auto modulo(X x, Y y)
 {
     assert(y > 0);
     return (x % y + y) % y;
+}
+
+namespace detail
+{
+// Mixed signedness is rejected because the usual arithmetic conversions would silently turn a negative operand into a
+// huge unsigned value.
+template<class X, class Y>
+concept integrals_of_same_signedness =
+  std::integral<X> && std::integral<Y> && (std::is_signed_v<X> == std::is_signed_v<Y>);
+
+// Returns the sign (-1, 0, 1) of 2 * |r| - |y| without overflow. Precond: |r| < |y|.
+template<std::integral T>
+constexpr int sign_of_twice_abs_remainder_minus_abs_divisor(T r, T y)
+{
+    if constexpr (std::is_signed_v<T>) {
+        // Work with -|v| which, unlike |v|, is always representable.
+        const T neg_abs_r = r < 0 ? r : T(-r);
+        const T neg_abs_y = y < 0 ? y : T(-y);
+        const T neg_rest = T(neg_abs_y - neg_abs_r); // -(|y| - |r|), in [neg_abs_y, 0]
+        return neg_abs_r < neg_rest ? 1 : (neg_abs_r == neg_rest ? 0 : -1);
+    } else {
+        const T rest = T(y - r);
+        return r > rest ? 1 : (r == rest ? 0 : -1);
+    }
+}
+
+enum class HalfRounding {
+    upwards,
+    away_from_zero
+};
+
+template<HalfRounding k_half_rounding, std::integral T>
+constexpr T divide_and_round_to_nearest(T x, T y)
+{
+    assert(y != 0);
+    T q = x / y; // Truncated towards zero.
+    const T r = x % y;
+    if (r == 0) {
+        return q;
+    }
+    bool negative_quotient = false;
+    if constexpr (std::is_signed_v<T>) {
+        negative_quotient = (r < 0) != (y < 0); // r has the sign of x.
+    }
+    const int c = sign_of_twice_abs_remainder_minus_abs_divisor(r, y);
+    // Here |y| >= 2, so |q| is at most half of the type's range and the adjustment can't overflow.
+    if (c > 0 || (c == 0 && (k_half_rounding == HalfRounding::away_from_zero || !negative_quotient))) {
+        if (negative_quotient) {
+            --q;
+        } else {
+            ++q;
+        }
+    }
+    return q;
+}
+} // namespace detail
+
+// Integer division, rounding towards negative infinity, even in the case of negative dividends.
+// The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
+template<class X, class Y>
+    requires detail::integrals_of_same_signedness<X, Y>
+constexpr auto divide_and_floor(X x, Y y) -> decltype(x / y)
+{
+    using T = decltype(x / y);
+    assert(y != 0);
+    const T q = T(x) / T(y);
+    if constexpr (std::is_signed_v<T>) {
+        const T r = T(x) % T(y);
+        if (r != 0 && ((r < 0) != (y < 0))) {
+            return T(q - 1);
+        }
+    }
+    return q;
+}
+
+// Integer division, rounding to nearest, half is rounded towards positive infinity.
+// The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
+template<class X, class Y>
+    requires detail::integrals_of_same_signedness<X, Y>
+constexpr auto divide_and_round_upwards(X x, Y y) -> decltype(x / y)
+{
+    using T = decltype(x / y);
+    return detail::divide_and_round_to_nearest<detail::HalfRounding::upwards>(T(x), T(y));
+}
+
+// Integer division, rounding to nearest, half is rounded away from zero (like std::round).
+// The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
+template<class X, class Y>
+    requires detail::integrals_of_same_signedness<X, Y>
+constexpr auto divide_and_round_away(X x, Y y) -> decltype(x / y)
+{
+    using T = decltype(x / y);
+    return detail::divide_and_round_to_nearest<detail::HalfRounding::away_from_zero>(T(x), T(y));
 }
 
 template<class X, class L, class H>
