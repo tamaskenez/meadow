@@ -142,5 +142,6 @@ if(BUILD_TESTING)
         magic_enum::magic_enum
     )
     include(GoogleTest)
-    gtest_discover_tests(test_meadow)
+    # The default 5 s isn't always enough, e.g. for the first launch of the x86_64 binary under Rosetta in CI.
+    gtest_discover_tests(test_meadow DISCOVERY_TIMEOUT 60)
 endif()
