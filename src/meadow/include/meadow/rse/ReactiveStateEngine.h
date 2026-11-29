@@ -79,12 +79,29 @@ class ComputedNodeBase : public NodeBase
     friend class ::ReactiveStateEngine;
     friend class NodeBase;
 
+public:
+    // `observer_fn` is called when the node goes from up-to-date to out-of-date. Nodes start out-of-date, so it's not
+    // called until the node has been read, and after a call it's not called again until the node is read again.
+    //
+    // Note that the sole purpose of this observer is to extend the propagation of invalidation beyond the boundaries of
+    // the tree inside the ReactiveStateEngine, such as into an external, independent subsytem, like UI. That's why, and
+    // because the observer_fn is called in the middle of the invalidation: it must not read or modify any node, only
+    // record that this node has to be re-read later.
+    void register_out_of_date_observer(function<void()> observer_fn)
+    {
+        CHECK(!out_of_date_observer_fn);
+        out_of_date_observer_fn = MOVE(observer_fn);
+    }
+
 protected:
     explicit ComputedNodeBase(const char* debug_name_arg)
         : NodeBase(debug_name_arg)
     {
     }
+
     void mark_this_and_downstream_nodes_out_of_date();
+    // Calls `out_of_date_observer_fn` if set. In debug builds, makes the engine reject node accesses meanwhile.
+    void call_out_of_date_observer();
 
     bool up_to_date = false;
     // Set while compute_and_update_if_different_fn is running, to detect cycles.
@@ -101,6 +118,7 @@ protected:
     // `upstream_nodes`. Kept between updates to reuse its capacity.
     vector<UpstreamNode> upstream_nodes_collector;
     function<bool()> compute_and_update_if_different_fn; // Return true if changed.
+    function<void()> out_of_date_observer_fn;
 };
 
 // An inner node in the graph, it holds a value which can only be changed through a registered updater function which is
@@ -113,6 +131,7 @@ public:
         : ComputedNodeBase(typeid(V).name())
     {
     }
+
     explicit Computed(const char* debug_name_arg)
         : ComputedNodeBase(debug_name_arg)
     {
@@ -121,12 +140,17 @@ public:
     // See the corresponding functions of ReactiveStateEngine.
     template<class Fn, class... UpstreamNodes>
     void register_updater(Fn compute_fn, const UpstreamNodes&... inputs);
+
     template<class Fn, class... UpstreamNodes>
     void register_modifier(Fn modify_fn, const UpstreamNodes&... inputs);
+
     template<class... UpstreamNodes>
     void register_version(const UpstreamNodes&... inputs);
+
     bool update_if_needed() const;
+
     const V& get() const;
+
     NODIS Timestamp update_if_needed_get_timestamp() const;
 
 private:
@@ -153,16 +177,23 @@ public:
 
     // See the corresponding functions of ReactiveStateEngine.
     const V& get() const;
+
     NODIS Timestamp get_timestamp() const;
+
     template<class W>
     bool set(W&& new_value);
+
     template<class W>
     void set_as_different(W&& new_value);
+
     template<class W>
     V exchange(W&& new_value);
+
     V& mark_changed_get_ref();
+
     template<class Key, class Mapped>
     auto insert(pair<Key, Mapped> new_value);
+
     template<class W>
     void push_back(W&& new_value);
 
@@ -172,21 +203,20 @@ private:
 };
 
 #if 0
-// Like Value but undoable.
-template<class V>
-class UndoableValue : public NodeBase
-{
-public:
-    UndoableValue() = default;
-    explicit UndoableValue(V v_arg)
-        : v(MOVE(v_arg))
-    {
-    }
+    // Like Value but undoable.
+    template<class V>
+    class UndoableValue : public NodeBase {
+    public:
+        UndoableValue() = default;
 
-private:
-    friend class ::ReactiveStateEngine;
-    V v;
-};
+        explicit UndoableValue(V v_arg)
+            : v(MOVE(v_arg)) {
+        }
+
+    private:
+        friend class ::ReactiveStateEngine;
+        V v;
+    };
 #endif
 
 template<class T>
@@ -203,33 +233,33 @@ UpstreamNode as_upstream_node_pointer(T& x)
 
 #if 0
 
-class ScopedUndoables
-{
-    friend class ::ReactiveStateEngine;
-    ::ReactiveStateEngine* that;
-    explicit ScopedUndoables(::ReactiveStateEngine* that_arg)
-        : that(that_arg)
-    {
-    }
+    class ScopedUndoables {
+        friend class ::ReactiveStateEngine;
+        ::ReactiveStateEngine *that;
 
-public:
-    ScopedUndoables(const ScopedUndoables&) = delete;
-    void operator=(const ScopedUndoables&) = delete;
+        explicit ScopedUndoables(::ReactiveStateEngine *that_arg)
+            : that(that_arg) {
+        }
 
-    ScopedUndoables(ScopedUndoables&& y) noexcept
-        : that(y.that)
-    {
-        y.that = nullptr;
-    }
+    public:
+        ScopedUndoables(const ScopedUndoables &) = delete;
 
-    ~ScopedUndoables();
-};
+        void operator=(const ScopedUndoables &) = delete;
+
+        ScopedUndoables(ScopedUndoables &&y) noexcept
+            : that(y.that) {
+            y.that = nullptr;
+        }
+
+        ~ScopedUndoables();
+    };
 #endif
-
 } // namespace rse
 
 class ReactiveStateEngine
 {
+    friend class rse::ComputedNodeBase;
+
 public:
     using Timestamp = rse::Timestamp;
 
@@ -290,6 +320,7 @@ public:
         update_if_needed_core(const_cast<rse::Computed<V>&>(k));
         return k.v;
     }
+
     template<class V>
     const V& get(const rse::Value<V>& k)
     {
@@ -298,8 +329,7 @@ public:
     }
 #if 0
     template<class V>
-    const V& get(const rse::UndoableValue<V>& k)
-    {
+    const V &get(const rse::UndoableValue<V> &k) {
         add_to_input_collector_if_needed(k);
         return k.v;
     }
@@ -335,6 +365,7 @@ public:
     template<class K, class V>
     bool set(rse::Value<K>& k, V&& new_value)
     {
+        DCHECK(!in_out_of_date_observer);
         if (new_value == k.v) {
             return false;
         }
@@ -342,19 +373,23 @@ public:
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
         return true;
     }
+
     // Like `set` but do not compare new value to the existing value, always assume that it has changed.
     // `set_as_different` is a useful alternative to `set` if we don't want to call the equality operator for the type
     // (because it doesn't exist or expensive).
     template<class K, class V>
     void set_as_different(rse::Value<K>& k, V&& new_value)
     {
+        DCHECK(!in_out_of_date_observer);
         k.v = std::forward<V>(new_value);
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
     }
+
     // Set new value and return old value.
     template<class K, class V>
     K exchange(rse::Value<K>& k, V&& new_value)
     {
+        DCHECK(!in_out_of_date_observer);
         if (new_value == k.v) {
             return new_value;
         }
@@ -368,6 +403,7 @@ public:
     template<class K>
     K& mark_changed_get_ref(rse::Value<K>& k)
     {
+        DCHECK(!in_out_of_date_observer);
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
         return k.v;
     }
@@ -376,24 +412,26 @@ public:
     template<class K, class Key, class Value>
     auto insert(rse::Value<K>& k, pair<Key, Value> new_value)
     {
+        DCHECK(!in_out_of_date_observer);
         auto itb = k.v.insert(MOVE(new_value));
         if (itb.second) {
             k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
         }
         return itb;
     }
+
     // Assume K is a container with push_back.
     template<class K, class Value>
     void push_back(rse::Value<K>& k, Value&& new_value)
     {
+        DCHECK(!in_out_of_date_observer);
         k.v.push_back(std::forward<Value>(new_value));
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
     }
 #if 0
     // Assume K is a map with std interface.
     template<class K, class Key, class Value>
-    void insert_with_undo(rse::UndoableValue<K>& k, pair<Key, Value> new_value)
-    {
+    void insert_with_undo(rse::UndoableValue<K> &k, pair<Key, Value> new_value) {
         if (k.v.contains(new_value.first)) {
             return;
         }
@@ -409,8 +447,7 @@ public:
     }
     // Assume K is a container with push_back.
     template<class K, class Value>
-    void push_back_with_undo(rse::UndoableValue<K>& k, Value new_value)
-    {
+    void push_back_with_undo(rse::UndoableValue<K> &k, Value new_value) {
         auto undo_fn = [this, k_in_undo = &k]() mutable {
             k_in_undo->v.pop_back();
             k_in_undo->set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
@@ -422,8 +459,7 @@ public:
         undoable_op_received(MOVE(undo_fn), MOVE(redo_fn));
     }
     template<class K, class Value>
-    void set_with_undo(rse::UndoableValue<K>& k, Value new_value)
-    {
+    void set_with_undo(rse::UndoableValue<K> &k, Value new_value) {
         if (new_value == k.v) {
             return;
         }
@@ -450,17 +486,21 @@ private:
         vector<pair<function<void()>, function<void()>>> undo_redo_ops;
 
         UndoRedoNodeBase() = default;
+
         UndoRedoNodeBase(function<void()> undo_fn, function<void()> redo_fn);
 
         void push_back(function<void()> undo_fn, function<void()> redo_fn);
 
         void execute_undo();
+
         void execute_redo();
     };
     struct UndoRedoNode : public UndoRedoNodeBase {
         chr::system_clock::time_point system_time_point;
         chr::steady_clock::time_point steady_time_point;
+
         explicit UndoRedoNode(UndoRedoNodeBase base);
+
         UndoRedoNode(function<void()> undo_fn, function<void()> redo_fn);
     };
 #endif
@@ -470,6 +510,10 @@ private:
     rse::ComputedNodeBase* current_collector = nullptr;
     // The initial timestamp of the nodes is 1, the first change must be newer.
     Timestamp next_timestamp = 2;
+    // Set while an out-of-date observer is running, debug builds only. Every function that reads or modifies a node
+    // DCHECKs that it's not set: an out-of-date observer must not do either, see `register_out_of_date_observer`.
+    // Not under `#ifndef NDEBUG` to keep the layout independent of NDEBUG.
+    bool in_out_of_date_observer = false;
 #if 0
     optional<UndoRedoNodeBase> undoables_collector;
     deque<UndoRedoNode> undo_redo_history;

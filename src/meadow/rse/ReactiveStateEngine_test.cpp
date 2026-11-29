@@ -168,4 +168,124 @@ TEST(ReactiveStateEngine, mark_all_computed_nodes_out_of_date)
     EXPECT_EQ(b.get(), 1);
     EXPECT_EQ(num_computes, 2);
 }
+
+TEST(ReactiveStateEngine, out_of_date_observer)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    rse::Computed<int> b, c;
+    b.register_updater([&] {
+        return a.get() * 2;
+    });
+    c.register_updater([&] {
+        return b.get() + 1;
+    });
+    int num_b_calls = 0, num_c_calls = 0;
+    b.register_out_of_date_observer([&] {
+        ++num_b_calls;
+    });
+    c.register_out_of_date_observer([&] {
+        ++num_c_calls;
+    });
+
+    // Nodes start out-of-date, never read: no call.
+    a.set(2);
+    EXPECT_EQ(num_b_calls, 0);
+    EXPECT_EQ(num_c_calls, 0);
+
+    // Reading c makes both b and c up-to-date, a change reaches both.
+    EXPECT_EQ(c.get(), 5);
+    a.set(3);
+    EXPECT_EQ(num_b_calls, 1);
+    EXPECT_EQ(num_c_calls, 1);
+
+    // Not called again until read.
+    a.set(4);
+    EXPECT_EQ(num_b_calls, 1);
+    EXPECT_EQ(num_c_calls, 1);
+
+    // Reading only b re-arms only b.
+    EXPECT_EQ(b.get(), 8);
+    a.set(5);
+    EXPECT_EQ(num_b_calls, 2);
+    EXPECT_EQ(num_c_calls, 1);
+
+    // Called by mark_all_computed_nodes_out_of_date, too.
+    EXPECT_EQ(c.get(), 11);
+    engine.mark_all_computed_nodes_out_of_date();
+    EXPECT_EQ(num_b_calls, 3);
+    EXPECT_EQ(num_c_calls, 2);
+}
+
+#ifndef NDEBUG
+// An out-of-date observer must not read or modify any node, enforced in debug builds.
+TEST(ReactiveStateEngineDeathTest, out_of_date_observer_must_not_read)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    rse::Computed<int> b;
+    b.register_updater([&] {
+        return a.get();
+    });
+    b.register_out_of_date_observer([&] {
+        (void)a.get();
+    });
+    EXPECT_EQ(b.get(), 1);
+    EXPECT_DEATH(a.set(2), "");
+}
+
+TEST(ReactiveStateEngineDeathTest, out_of_date_observer_must_not_read_computed)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    rse::Computed<int> b;
+    b.register_updater([&] {
+        return a.get();
+    });
+    b.register_out_of_date_observer([&] {
+        (void)b.get();
+    });
+    EXPECT_EQ(b.get(), 1);
+    EXPECT_DEATH(a.set(2), "");
+}
+
+TEST(ReactiveStateEngineDeathTest, out_of_date_observer_must_not_modify)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1, other = 1;
+    rse::Computed<int> b;
+    b.register_updater([&] {
+        return a.get();
+    });
+    b.register_out_of_date_observer([&] {
+        // Even a set that wouldn't change the value.
+        other.set(1);
+    });
+    EXPECT_EQ(b.get(), 1);
+    EXPECT_DEATH(a.set(2), "");
+}
+
+TEST(ReactiveStateEngineDeathTest, out_of_date_observer_must_not_mark_all_out_of_date)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    rse::Computed<int> b;
+    b.register_updater([&] {
+        return a.get();
+    });
+    b.register_out_of_date_observer([&] {
+        engine.mark_all_computed_nodes_out_of_date();
+    });
+    EXPECT_EQ(b.get(), 1);
+    EXPECT_DEATH(a.set(2), "");
+}
+#endif
+
+TEST(ReactiveStateEngineDeathTest, out_of_date_observer_can_be_registered_once)
+{
+    ReactiveStateEngine engine;
+    rse::Computed<int> b;
+    b.register_out_of_date_observer([] {});
+    EXPECT_DEATH(b.register_out_of_date_observer([] {}), "");
+}
 } // namespace
