@@ -1,5 +1,7 @@
 #include "quantile_lod.h"
 
+#include <meadow/math.h>
+
 #include <algorithm>
 #include <atomic>
 #include <bit>
@@ -391,12 +393,6 @@ uint64_t hash64(uint64_t x)
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
     return x ^ (x >> 31);
 }
-
-// Floor division for a positive divisor.
-ptrdiff_t floor_div(ptrdiff_t a, ptrdiff_t b)
-{
-    return a >= 0 ? a / b : -((-a + b - 1) / b);
-}
 } // namespace
 
 vector<float> compute_quantile_lod_decimated(
@@ -432,14 +428,14 @@ vector<float> compute_quantile_lod_decimated(
     // center is the first sample of its block, so offset t is in the block at block offset floor(t / d).
     const auto W = weights.size();
     const auto left = ptrdiff_t((W - 1) / 2);
-    const ptrdiff_t o_min = floor_div(-left, ptrdiff_t(d));
-    const ptrdiff_t o_max = floor_div(ptrdiff_t(W) - 1 - left, ptrdiff_t(d));
+    const ptrdiff_t o_min = divide_and_floor(-left, ptrdiff_t(d));
+    const ptrdiff_t o_max = divide_and_floor(ptrdiff_t(W) - 1 - left, ptrdiff_t(d));
     // The decimated window must be centered the same way, i.e. its left part is (W' - 1) / 2 blocks. Make it odd and
     // symmetric, with zero weights for blocks outside of the original window.
     const ptrdiff_t decimated_left = std::max(-o_min, o_max);
     vector<float> decimated_weights(size_t(2 * decimated_left + 1));
     for (size_t k = 0; k < W; ++k) {
-        const ptrdiff_t o = floor_div(ptrdiff_t(k) - left, ptrdiff_t(d));
+        const ptrdiff_t o = divide_and_floor(ptrdiff_t(k) - left, ptrdiff_t(d));
         decimated_weights[size_t(o + decimated_left)] += weights[k];
     }
     for (auto& w : decimated_weights) {
