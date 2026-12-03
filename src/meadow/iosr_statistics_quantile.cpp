@@ -49,8 +49,7 @@ HyndmanFanMethod detail::hyndman_fan_method(HyndmanFanMethodType method)
           }
         };
     }
-    CHECK(false);
-    return {};
+    std::unreachable();
 }
 
 namespace
