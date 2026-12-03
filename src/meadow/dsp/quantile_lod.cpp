@@ -362,19 +362,21 @@ vector<float> compute_quantile_lod_optimized(
     const size_t n_chunks = std::min(n_windows, 8 * n_threads);
     const size_t chunk_size = (n_windows + n_chunks - 1) / n_chunks;
     std::atomic<size_t> next_chunk = 0;
-    {
-        vector<std::jthread> threads;
-        for (size_t t = 0; t < n_threads; ++t) {
-            threads.emplace_back([&] {
-                for (;;) {
-                    const size_t chunk_begin = i_begin + next_chunk.fetch_add(1) * chunk_size;
-                    if (chunk_begin >= i_end) {
-                        return;
-                    }
-                    process_chunk(chunk_begin, std::min(chunk_begin + chunk_size, i_end));
+    vector<std::thread> threads;
+    threads.reserve(n_threads);
+    for (size_t t = 0; t < n_threads; ++t) {
+        threads.emplace_back([&] {
+            for (;;) {
+                const size_t chunk_begin = i_begin + next_chunk.fetch_add(1) * chunk_size;
+                if (chunk_begin >= i_end) {
+                    return;
                 }
-            });
-        }
+                process_chunk(chunk_begin, std::min(chunk_begin + chunk_size, i_end));
+            }
+        });
+    }
+    for (auto& thread : threads) {
+        thread.join();
     }
     return result;
 }
