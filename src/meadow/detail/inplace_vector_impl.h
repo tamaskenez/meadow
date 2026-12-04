@@ -32,6 +32,7 @@
  */
 #include <algorithm> // for rotate, equals, move_backwards, ...
 #include <array>
+#include <compare>    // for lexicographic three-way comparison (meadow change)
 #include <concepts>   // for lots...
 #include <cstddef>    // for size_t
 #include <cstdint>    // for fixed-width integer types
@@ -474,7 +475,12 @@ public:
     //  noexcept(__N == 0 || (is_nothrow_swappable_v<__T> && is_nothrow_move_constructible_v<__T>));
     // constexpr void clear() noexcept;
 
+    // meadow change: constrained, otherwise MSVC fails to compile explicit instantiations for element types without ==
+    // (it instantiates hidden friends eagerly).
     constexpr friend bool operator==(const inplace_vector& __x, const inplace_vector& __y)
+        requires requires(const __T& __t) {
+            { __t == __t } -> convertible_to<bool>;
+        }
     {
         return __x.size() == __y.size() && ::std::ranges::equal(__x, __y);
     }
@@ -831,28 +837,27 @@ public:
         insert_range(begin(), __il);
     }
 
-    constexpr friend int /*synth-three-way-result<T>*/
-    operator<=>(const inplace_vector& __x, const inplace_vector& __y)
+    // meadow change: the original compared the sizes first and was not lexicographic (e.g. {2, 3} <=> {1, 5} gave
+    // less). This follows the standard: lexicographical_compare_three_way with synth-three-way. Constrained, so that
+    // MSVC, which instantiates hidden friends eagerly, accepts element types without comparison operators.
+    constexpr friend auto operator<=>(const inplace_vector& __x, const inplace_vector& __y)
+        requires(three_way_comparable<__T> || requires(const __T& __t) {
+            { __t < __t } -> convertible_to<bool>;
+        })
     {
-        if (__x.size() < __y.size())
-            return -1;
-        if (__x.size() > __y.size())
-            return +1;
-
-        bool __all_equal = true;
-        bool __all_less = true;
-        for (size_type __i = 0; __i < __x.size(); ++__i) {
-            if (__x[__i] < __y[__i])
-                __all_equal = false;
-            if (__x[__i] == __y[__i])
-                __all_less = false;
-        }
-
-        if (__all_equal)
-            return 0;
-        if (__all_less)
-            return -1;
-        return 1;
+        return ::std::lexicographical_compare_three_way(
+          __x.begin(), __x.end(), __y.begin(), __y.end(), [](const __T& __a, const __T& __b) {
+              if constexpr (three_way_comparable<__T>) {
+                  return __a <=> __b;
+              } else {
+                  if (__a < __b)
+                      return weak_ordering::less;
+                  if (__b < __a)
+                      return weak_ordering::greater;
+                  return weak_ordering::equivalent;
+              }
+          }
+        );
     }
 };
 

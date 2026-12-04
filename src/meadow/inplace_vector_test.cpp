@@ -23,6 +23,7 @@
   #include <gtest/gtest.h>
 
   #include <algorithm>
+  #include <compare>
   #include <cstdint>
   #include <iterator>
   #include <memory>
@@ -1153,6 +1154,60 @@ TEST(inplace_vector, unchecked_push_back_move_only)
         EXPECT_EQ(std::to_address(c.begin() + static_cast<std::ptrdiff_t>(k)), i);
         expect_elements_equal_to_indices(c);
     }
+}
+
+// Comparisons are not in the author's tests. They follow the standard: == compares sizes and elements, <=> is
+// lexicographic (synth-three-way). Both are constrained on the element type.
+namespace comparison
+{
+// Only operator<, as in the standard's synth-three-way fallback.
+struct less_only {
+    int v;
+    friend constexpr bool operator<(const less_only& a, const less_only& b)
+    {
+        return a.v < b.v;
+    }
+};
+static_assert(!std::equality_comparable<vector<tint, 3>>);
+static_assert(!std::three_way_comparable<vector<tint, 3>>);
+static_assert(std::equality_comparable<vector<int, 3>>);
+static_assert(std::is_same_v<std::compare_three_way_result_t<vector<int, 3>>, std::strong_ordering>);
+static_assert(std::is_same_v<std::compare_three_way_result_t<vector<double, 3>>, std::partial_ordering>);
+static_assert(std::is_same_v<std::compare_three_way_result_t<vector<less_only, 3>>, std::weak_ordering>);
+static_assert(!std::equality_comparable<vector<less_only, 3>>);
+
+constexpr bool lexicographic()
+{
+    using V = vector<int, 4>;
+    return (V{1, 2} <=> V{1, 2}) == 0 && V{1, 2} == V{1, 2} && V{1, 2} != V{1, 3} && V{1, 2} != V{1, 2, 0} && V{} == V{}
+        && V{} < V{0}                             // Element order decides before size.
+        && V{1, 2, 3} < V{2} && V{2} > V{1, 2, 3} // A prefix is less.
+        && V{1, 2} < V{1, 2, 0}                   // The first difference decides.
+        && V{2, 3} > V{1, 5} && V{1, 5} < V{2, 3} && V{1, 5, 0} > V{1, 4, 9} && V{3, 1} >= V{3, 1}
+        && V{3, 1} <= V{3, 1};
+}
+static_assert(lexicographic());
+} // namespace comparison
+
+TEST(inplace_vector, comparison)
+{
+    EXPECT_TRUE(comparison::lexicographic());
+
+    vector<std::string, 3> a{"a", "b"}, b{"a", "c"}, c{"b"};
+    EXPECT_TRUE(a < b);
+    EXPECT_TRUE(b < c);
+    EXPECT_TRUE(a == (vector<std::string, 3>{"a", "b"}));
+    EXPECT_EQ(a <=> b, std::strong_ordering::less);
+
+    using L = comparison::less_only;
+    vector<L, 3> l1{L{1}, L{2}}, l2{L{1}, L{3}};
+    EXPECT_EQ(l1 <=> l2, std::weak_ordering::less);
+    EXPECT_EQ(l2 <=> l1, std::weak_ordering::greater);
+    EXPECT_EQ(l1 <=> l1, std::weak_ordering::equivalent);
+
+    vector<double, 2> d1{1.0, NAN}, d2{1.0, 2.0};
+    EXPECT_EQ(d1 <=> d2, std::partial_ordering::unordered);
+    EXPECT_FALSE(d1 == d1);
 }
 } // namespace inplace_vector_test
 
