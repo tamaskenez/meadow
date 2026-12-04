@@ -14,9 +14,9 @@ depends on. Writing tests in this order means each test only relies on construct
 
 | # | Construct | Kind | Where | Depends on | Existing tests |
 |---|-----------|------|-------|------------|----------------|
-| 1 | `std::inplace_vector` (vendored, Gonzalo Brito Gadeschi) | class template | `detail/inplace_vector_impl.h` | — | — (vendored) |
-| 2 | `inplace_vector.h` selection: `<inplace_vector>` if `__cpp_lib_inplace_vector`, else #1 | header switch | `inplace_vector.h` | 1 | — |
-| 3 | `sul::dynamic_bitset` (vendored, pinam45, unused in the project) | class template | `dynamic_bitset.h` | — | — (vendored) |
+| 1 | `std::inplace_vector` (vendored, Gonzalo Brito Gadeschi) | class template | `detail/inplace_vector_impl.h` | — | ✅ Done: `inplace_vector.*` (32 tests converted from the author's tests; only built without `__cpp_lib_inplace_vector`) |
+| 2 | `inplace_vector.h` selection: `<inplace_vector>` if `__cpp_lib_inplace_vector`, else #1 | header switch | `inplace_vector.h` | 1 | ✅ Done (through `inplace_vector.*`) |
+| 3 | `sul::dynamic_bitset` (vendored, pinam45, unused in the project) | class template | `dynamic_bitset.h` | — | ✅ Done: relies on upstream's tests (v1.3.3) |
 | 4 | `std::generator` (vendored, Lewis Baker, unused in the project) | class template | `lewissbaker_generator.h` | — | — (vendored) |
 | 5 | `eigen_dense.h` (Eigen include with warnings suppressed) | header wrapper | `eigen_dense.h` | — | — |
 | 6 | `compat::format_string` | alias | `compat.h` | — | — |
@@ -284,6 +284,7 @@ depends on. Writing tests in this order means each test only relies on construct
 
 Fixed:
 
+- `sul::dynamic_bitset` updated from v1.3.2 to v1.3.3 (`set`/`reset` with `len == 0` now accept `pos == size()`).
 - `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
   never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
 - `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.

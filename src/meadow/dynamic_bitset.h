@@ -7,7 +7,7 @@
 // clang-format off
 
 // Copied verbatim from https://github.com/pinam45/dynamic_bitset/blob/master/include/sul/dynamic_bitset.hpp
-// on 2025-APR-25 from commit ef647f07a663a4cbbd3bf8c70848876e63b64ce1 (v1.3.2)
+// on 2026-12-04 from commit 0c1e0776be51f8c6716bdde791568b0df67e6fea (v1.3.3)
 // MIT License: https://github.com/pinam45/dynamic_bitset?tab=MIT-1-ov-file#readme
 
 // ---- BEGIN ORIGINAL FILE ---
@@ -40,7 +40,7 @@
  *
  * @since      1.1.0
  */
-#define SUL_DYNAMIC_BITSET_VERSION_PATCH 2
+#define SUL_DYNAMIC_BITSET_VERSION_PATCH 3
 
 /** @file
  * @brief      @ref sul::dynamic_bitset declaration and implementation.
@@ -918,7 +918,7 @@ namespace sul
          * @return     A reference to the @ref sul::dynamic_bitset *this
          *
          * @pre        @code
-         *             (pos < size()) && ((len == 0) || (pos + len - 1 < size()))
+         *             (len == 0 && pos <= size()) || (pos < size() && pos + len - 1 < size())
          *             @endcode
          *
          * @complexity Linear in @p len.
@@ -965,7 +965,7 @@ namespace sul
          * @return     A reference to the @ref sul::dynamic_bitset *this
          *
          * @pre        @code
-         *             (pos < size()) && ((len == 0) || (pos + len - 1 < size()))
+         *             (len == 0 && pos <= size()) || (pos < size() && pos + len - 1 < size())
          *             @endcode
          *
          * @complexity Linear in @p len.
@@ -1011,7 +1011,7 @@ namespace sul
          * @return     A reference to the @ref sul::dynamic_bitset *this
          *
          * @pre        @code
-         *             (pos < size()) && ((len == 0) || (pos + len - 1 < size()))
+         *             (len == 0 && pos <= size()) || (pos < size() && pos + len - 1 < size())
          *             @endcode
          *
          * @complexity Linear in @p len.
@@ -2523,11 +2523,12 @@ namespace sul
     constexpr dynamic_bitset<Block, Allocator>&
     dynamic_bitset<Block, Allocator>::set(size_type pos, size_type len, bool value)
     {
-        assert(pos < size());
         if(len == 0)
         {
+            assert(pos <= size());
             return *this;
         }
+        assert(pos < size());
         assert(pos + len - 1 < size());
 
         const size_type first_block = block_index(pos);
@@ -2613,11 +2614,12 @@ namespace sul
     template<typename Block, typename Allocator>
     constexpr dynamic_bitset<Block, Allocator>& dynamic_bitset<Block, Allocator>::flip(size_type pos, size_type len)
     {
-        assert(pos < size());
         if(len == 0)
         {
+            assert(pos <= size());
             return *this;
         }
+        assert(pos < size());
         assert(pos + len - 1 < size());
 
         const size_type first_block = block_index(pos);
