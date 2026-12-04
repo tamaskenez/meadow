@@ -55,11 +55,10 @@
 #define __IV_ASSUME(__EXPR) ((__EXPR) ? void(0) : __IV_UNREACHABLE())
 
 // Assert pretty printer
-#define __IV_ASSERT(...)                                                                \
-    ((__VA_ARGS__) ? void(0)                                                            \
-                   : ::std::__iv_detail::__assert_failure(                              \
-                       static_cast<const char*>(__FILE__), __LINE__,                    \
-                       "assertion failed: " #__VA_ARGS__                                \
+#define __IV_ASSERT(...)                                                                               \
+    ((__VA_ARGS__) ? void(0)                                                                           \
+                   : ::std::__iv_detail::__assert_failure(                                             \
+                       static_cast<const char*>(__FILE__), __LINE__, "assertion failed: " #__VA_ARGS__ \
                      ))
 
 // Assert in debug, assume in release.

@@ -82,16 +82,16 @@
   #define EVARIANT_DETAIL_SUPPRESS_SHADOW_END
 #endif
 
-#define EVARIANT_DECLARE_E_V(...)             \
-    using V = std::variant<__VA_ARGS__>;      \
-    EVARIANT_DETAIL_SUPPRESS_SHADOW_BEGIN     \
-    enum class E {                            \
-        __VA_ARGS__                           \
-    };                                        \
-    EVARIANT_DETAIL_SUPPRESS_SHADOW_END       \
-    inline E enum_of(const V& v)              \
-    {                                         \
-        return E(v.index());                  \
+#define EVARIANT_DECLARE_E_V(...)         \
+    using V = std::variant<__VA_ARGS__>;  \
+    EVARIANT_DETAIL_SUPPRESS_SHADOW_BEGIN \
+    enum class E {                        \
+        __VA_ARGS__                       \
+    };                                    \
+    EVARIANT_DETAIL_SUPPRESS_SHADOW_END   \
+    inline E enum_of(const V& v)          \
+    {                                     \
+        return E(v.index());              \
     }
 
 #define EVARIANT_CASE(VARIANT_VAR, NAMESPACE, ALT, ALT_VAR) \
