@@ -329,6 +329,12 @@ rse::Timestamp ReactiveStateEngine::update_if_needed_get_timestamp(const rse::Co
     return k.timestamp;
 }
 
+rse::Timestamp ReactiveStateEngine::get_timestamp_of_node_being_updated()
+{
+    CHECK(this->current_collector);
+    return current_collector->timestamp;
+}
+
 rse::Timestamp ReactiveStateEngine::max_upstream_timestamp(const rse::ComputedNodeBase& cnb)
 {
     Timestamp result = 0;

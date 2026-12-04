@@ -139,7 +139,13 @@ public:
 
     // See the corresponding functions of ReactiveStateEngine.
     template<class Fn, class... UpstreamNodes>
+    void register_updater(Fn compute_fn);
+
+    template<class Fn, class... UpstreamNodes>
     void register_updater(Fn compute_fn, const UpstreamNodes&... inputs);
+
+    template<class Fn, class... UpstreamNodes>
+    void register_modifier(Fn modify_fn);
 
     template<class Fn, class... UpstreamNodes>
     void register_modifier(Fn modify_fn, const UpstreamNodes&... inputs);
@@ -343,6 +349,9 @@ public:
     }
 
     NODIS Timestamp update_if_needed_get_timestamp(const rse::ComputedNodeBase& k);
+
+    // Should be called only from updater or modifier.
+    NODIS Timestamp get_timestamp_of_node_being_updated();
 
     // Register `k` as a version indicator: its value is the greatest timestamp of `upstream_nodes`, so
     // `update_if_needed(k)` returns true if any of them changed since `k` was last updated.
@@ -578,9 +587,23 @@ namespace rse
 {
 template<class V>
 template<class Fn, class... UpstreamNodes>
+void Computed<V>::register_updater(Fn compute_fn)
+{
+    rse->register_updater(*this, MOVE(compute_fn));
+}
+
+template<class V>
+template<class Fn, class... UpstreamNodes>
 void Computed<V>::register_updater(Fn compute_fn, const UpstreamNodes&... inputs)
 {
     rse->register_updater(*this, MOVE(compute_fn), inputs...);
+}
+
+template<class V>
+template<class Fn, class... UpstreamNodes>
+void Computed<V>::register_modifier(Fn modify_fn)
+{
+    rse->register_modifier(*this, MOVE(modify_fn));
 }
 
 template<class V>
