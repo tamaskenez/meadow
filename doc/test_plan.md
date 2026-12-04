@@ -50,20 +50,20 @@ depends on. Writing tests in this order means each test only relies on construct
 | 34 | `NewtonDynamicsIntegrator` | enum | `physics.h` | — | (via 36) |
 | 35 | `detail::add_to_itself` | function template | `physics.h` | — | (via 36) |
 | 36 | `integrate_newton_dynamics` | function template | `physics.h` | 34, 35 | `physics.integrators_spring_mass_*` (4 tests) |
-| 37 | `matlab::mag2db` | function template | `matlab_signal.h` | — | `matlab_signal.mag2db` |
-| 38 | `matlab::pow2db` | function template | `matlab_signal.h` | — | `matlab_signal.pow2db` |
-| 39 | `matlab::db2mag` | function template | `matlab_signal.h` | — | `matlab_signal.db2mag` |
-| 40 | `matlab::db2pow` | function template | `matlab_signal.h` | — | `matlab_signal.db2pow` |
-| 41 | `matlab::FilterType::LowPass`, `HighPass`, `BandPass`, `BandStop`, `V` | structs / variant alias | `matlab_signal.h` | — | (via `butter`) |
-| 42 | `matlab::TransferFunctionCoeffs` (`b_as_static_span`, `a_as_static_span`) | struct | `matlab_signal.h` | — | — |
-| 43 | `matlab::rectwin_fn` | function | `matlab_signal.h` | — | `matlab_signal.rectwin_fn` |
-| 44 | `matlab::detail::sinc_pi` | function | `matlab_signal.cpp` | — | (via `sinc`) |
-| 45 | `SDLApp` (abstract: `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit`) | class | `sdl/SDLApp.h` | — | — |
-| 46 | `make_sdl_app` (declared, implemented by the consumer) | function declaration | `sdl/sdl_main.h` | 45 | — |
-| 47 | `SDL_AppInit`, `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit` (SDL callbacks) | inline functions | `sdl/sdl_main.h` | 45, 46 | — |
-| 48 | `sdl_clock` (`now`, `from_ticks_ns`, `duration_from_seconds`, `is_steady`) | class (clock) | `sdl/sdl.h` | — | — |
-| 49 | `SDLGPUDeviceInfo` | struct | `sdl/sdl.h` | — | — |
-| 50 | `SDLRendererInfo` | struct | `sdl/sdl.h` | 49 | — |
+| 37 | `matlab::mag2db` | function template | `matlab_signal.h` | — | ✅ Done: `matlab_signal.mag2db`, `matlab_signal.db_conversions_*` (4 tests) |
+| 38 | `matlab::pow2db` | function template | `matlab_signal.h` | — | ✅ Done: `matlab_signal.pow2db`, `matlab_signal.db_conversions_*` (4 tests) |
+| 39 | `matlab::db2mag` | function template | `matlab_signal.h` | — | ✅ Done: `matlab_signal.db2mag`, `matlab_signal.db_conversions_*` (4 tests) |
+| 40 | `matlab::db2pow` | function template | `matlab_signal.h` | — | ✅ Done: `matlab_signal.db2pow`, `matlab_signal.db_conversions_*` (4 tests) |
+| 41 | `matlab::FilterType::LowPass`, `HighPass`, `BandPass`, `BandStop`, `V` | structs / variant alias | `matlab_signal.h` | — | ✅ Done: plain data, through the `matlab_signal.butter_*` tests |
+| 42 | `matlab::TransferFunctionCoeffs` (`b_as_static_span`, `a_as_static_span`) | struct | `matlab_signal.h` | — | ✅ Done: `matlab_signal.transfer_function_coeffs_static_span` |
+| 43 | `matlab::rectwin_fn` | function | `matlab_signal.h` | — | ✅ Done: `matlab_signal.rectwin_fn`, `matlab_signal.rectwin_fn_outside_window` |
+| 44 | `matlab::detail::sinc_pi` | function | `matlab_signal.cpp` | — | ✅ Done: through `matlab_signal.sinc`, `matlab_signal.sinc_symmetry_and_known_values`, `matlab_signal.sinc_series_threshold` |
+| 45 | `SDLApp` (abstract: `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit`) | class | `sdl/SDLApp.h` | — | ✅ Done: `sdl_main.init_failure`, `sdl_main.callbacks_forward_to_app` (with a fake `SDLApp`) |
+| 46 | `make_sdl_app` (declared, implemented by the consumer) | function declaration | `sdl/sdl_main.h` | 45 | ✅ Done: `sdl_main.init_failure`, `sdl_main.callbacks_forward_to_app` (the test defines it) |
+| 47 | `SDL_AppInit`, `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit` (SDL callbacks) | inline functions | `sdl/sdl_main.h` | 45, 46 | ✅ Done: `sdl_main.init_failure`, `sdl_main.callbacks_forward_to_app` (`SDL_MAIN_HANDLED`, no SDL needed) |
+| 48 | `sdl_clock` (`now`, `from_ticks_ns`, `duration_from_seconds`, `is_steady`) | class (clock) | `sdl/sdl.h` | — | ✅ Done: `sdl_clock.from_ticks_ns`, `sdl_clock.duration_from_seconds`, `sdl_clock.now_uses_sdl_ticks` |
+| 49 | `SDLGPUDeviceInfo` | struct | `sdl/sdl.h` | — | — (plain data, test through `get_sdl_renderer_info`, 225) |
+| 50 | `SDLRendererInfo` | struct | `sdl/sdl.h` | 49 | — (plain data, test through `get_sdl_renderer_info`, 225) |
 
 ## Layer 1: `cppext.h` (the prelude used by everything else)
 
@@ -264,8 +264,7 @@ depends on. Writing tests in this order means each test only relies on construct
 
 ### Untested public constructs (candidates for the next tests), in dependency order
 
-- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `TransferFunctionCoeffs::*_as_static_span` (42),
-  `sdl_main.h`, `sdl_clock` (45–48).
+- **Layer 0:** `compat::println` (9), `array.h` aliases (11).
 - **Layer 1 (`cppext.h`):** `BEGIN_END`, `MOVE`, `NOP`, `HOLDS`, `CHECK` (53–62), `switch_variant` (64),
   `try_ifloor`/`try_iround`/`try_iceil` (69), `ffcast`, `ifcast`, `uscast`, `sucast`, `scast`, `ucast` (71–76),
   `TRY_OR_FAIL`, `TRY_OR_RUNTIME_ERROR`, `TRY_OR_RETURN_UNEXPECTED`, `TRY_ASSIGN_OR_RETURN_UNEXPECTED` (77–81),
@@ -296,6 +295,8 @@ Fixed:
   huge octaves overflowed `int`) and accepts an uppercase `B` as flat (`"EB2"`), so it is really case-insensitive.
   Covered by `music.midi_note_name_to_number_case_insensitive` and
   `music.midi_note_name_to_number_rejects_out_of_range`.
+- `conanfile.txt` no longer sets `sdl/*:metal=False`: that option only dropped the Metal framework from the SDL
+  package's link interface while `libSDL3.a` still contained the Metal renderer, so linking SDL code on macOS failed.
 - `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
   never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
 - `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.

@@ -74,7 +74,6 @@ sdl/*:xshape=False
 sdl/*:xsync=False
 sdl/*:wayland=False
 sdl/*:vulkan=False
-sdl/*:metal=False
 sdl/*:directx=False
 sdl/*:alsa=False
 sdl/*:pulseaudio=False

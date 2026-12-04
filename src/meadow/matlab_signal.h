@@ -4,6 +4,7 @@
 #include <cmath>
 #include <complex>
 #include <concepts>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <variant>
@@ -79,13 +80,13 @@ using V = std::variant<LowPass, HighPass, BandPass, BandStop>;
 struct TransferFunctionCoeffs {
     std::vector<double> b, a; // Direct-form IIR coefficients, a[0] = 1.
 
-    template<size_t N>
+    template<std::size_t N>
     std::span<const double, N> b_as_static_span() const
     {
         assert(b.size() == N);
         return std::span<const double, N>(b.data(), b.size());
     }
-    template<size_t N>
+    template<std::size_t N>
     std::span<const double, N> a_as_static_span() const
     {
         assert(a.size() == N);

@@ -5,9 +5,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <numbers>
+#include <span>
+#include <type_traits>
 
 namespace
 {
@@ -610,5 +614,143 @@ TEST(matlab_signal, sinc)
     // For integer x >= 1, sinc(x) = sin(pi*x)/(pi*x) is within floating-point noise of zero
     for (int i = 0; i <= 10; ++i) {
         ASSERT_LE(abs(matlab::sinc(pow(10, i))), 1e-15);
+    }
+}
+
+namespace
+{
+template<class T>
+concept has_mag2db = requires(T x) { matlab::mag2db(x); };
+} // namespace
+
+// The dB functions only take floating-point arguments.
+static_assert(has_mag2db<double> && has_mag2db<float> && has_mag2db<long double>);
+static_assert(!has_mag2db<int>);
+
+TEST(matlab_signal, db_conversions_negative_db)
+{
+    EXPECT_NEAR(matlab::mag2db(0.5), -6.020599913279624, 1e-14);
+    EXPECT_NEAR(matlab::pow2db(0.5), -3.010299956639812, 1e-14);
+    EXPECT_DOUBLE_EQ(matlab::db2mag(-20.0), 0.1);
+    EXPECT_DOUBLE_EQ(matlab::db2pow(-10.0), 0.1);
+    EXPECT_DOUBLE_EQ(matlab::db2mag(-6.020599913279624), 0.5);
+    EXPECT_DOUBLE_EQ(matlab::db2pow(-3.010299956639812), 0.5);
+}
+
+TEST(matlab_signal, db_conversions_relations_and_round_trips)
+{
+    for (double x : {1e-300, 1e-6, 0.5, 1.0, 3.0, 1e6, 1e300}) {
+        // A magnitude in dB is the power of the squared magnitude in dB.
+        if (x * x > 0 && std::isfinite(x * x)) {
+            EXPECT_NEAR(matlab::mag2db(x), matlab::pow2db(x * x), 1e-12 * std::max(1.0, std::abs(matlab::mag2db(x))))
+              << x;
+        }
+        EXPECT_NEAR(matlab::db2mag(matlab::mag2db(x)) / x, 1.0, 1e-12) << x;
+        EXPECT_NEAR(matlab::db2pow(matlab::pow2db(x)) / x, 1.0, 1e-12) << x;
+    }
+    for (double db : {-120.0, -3.0, 0.0, 6.0, 60.0}) {
+        EXPECT_NEAR(matlab::mag2db(matlab::db2mag(db)), db, 1e-12) << db;
+        EXPECT_NEAR(matlab::pow2db(matlab::db2pow(db)), db, 1e-12) << db;
+        EXPECT_DOUBLE_EQ(matlab::db2pow(db), matlab::db2mag(db) * matlab::db2mag(db)) << db;
+    }
+}
+
+TEST(matlab_signal, db_conversions_limits)
+{
+    // Smallest positive values are finite, only 0 gives -inf.
+    EXPECT_TRUE(std::isfinite(matlab::mag2db(std::numeric_limits<double>::denorm_min())));
+    EXPECT_TRUE(std::isfinite(matlab::pow2db(std::numeric_limits<double>::min())));
+    EXPECT_EQ(matlab::mag2db(-0.0), -INFINITY);
+    EXPECT_EQ(matlab::pow2db(-0.0), -INFINITY);
+
+    EXPECT_EQ(matlab::mag2db(INFINITY), INFINITY);
+    EXPECT_EQ(matlab::pow2db(INFINITY), INFINITY);
+    EXPECT_EQ(matlab::db2mag(-INFINITY), 0.0);
+    EXPECT_EQ(matlab::db2pow(-INFINITY), 0.0);
+    EXPECT_EQ(matlab::db2mag(INFINITY), INFINITY);
+    EXPECT_EQ(matlab::db2pow(INFINITY), INFINITY);
+    EXPECT_TRUE(std::isnan(matlab::db2mag(NAN)));
+}
+
+TEST(matlab_signal, db_conversions_float_types)
+{
+    static_assert(std::is_same_v<decltype(matlab::mag2db(1.0f)), float>);
+    static_assert(std::is_same_v<decltype(matlab::pow2db(1.0f)), float>);
+    static_assert(std::is_same_v<decltype(matlab::db2mag(1.0f)), float>);
+    static_assert(std::is_same_v<decltype(matlab::db2pow(1.0L)), long double>);
+
+    EXPECT_FLOAT_EQ(matlab::mag2db(10.0f), 20.0f);
+    EXPECT_FLOAT_EQ(matlab::pow2db(100.0f), 20.0f);
+    EXPECT_FLOAT_EQ(matlab::db2mag(-20.0f), 0.1f);
+    EXPECT_FLOAT_EQ(matlab::db2pow(-10.0f), 0.1f);
+    EXPECT_EQ(matlab::mag2db(0.0f), -INFINITY);
+
+    // long double keeps its precision (at least double's).
+    EXPECT_NEAR(static_cast<double>(matlab::mag2db(0.5L)), -6.020599913279624, 1e-15);
+    EXPECT_NEAR(static_cast<double>(matlab::db2pow(-3.0L)), 0.5011872336272722, 1e-16);
+}
+
+TEST(matlab_signal, rectwin_fn_outside_window)
+{
+    EXPECT_EQ(matlab::rectwin_fn(-1, 7), 0.0);
+    EXPECT_EQ(matlab::rectwin_fn(0, 7), 1.0);
+    EXPECT_EQ(matlab::rectwin_fn(6, 7), 1.0);
+    EXPECT_EQ(matlab::rectwin_fn(7, 7), 0.0);
+    EXPECT_EQ(matlab::rectwin_fn(100, 7), 0.0);
+    EXPECT_EQ(matlab::rectwin_fn(0, 1), 1.0);
+    EXPECT_EQ(matlab::rectwin_fn(0, 0), 0.0);
+}
+
+TEST(matlab_signal, transfer_function_coeffs_static_span)
+{
+    const matlab::TransferFunctionCoeffs tf{
+      .b = {1.0, 2.0, 3.0},
+        .a = {1.0, -0.5}
+    };
+    auto b = tf.b_as_static_span<3>();
+    auto a = tf.a_as_static_span<2>();
+    static_assert(std::is_same_v<decltype(b), std::span<const double, 3>>);
+    static_assert(std::is_same_v<decltype(a), std::span<const double, 2>>);
+    EXPECT_EQ(b.data(), tf.b.data());
+    EXPECT_EQ(a.data(), tf.a.data());
+    EXPECT_EQ(b[2], 3.0);
+    EXPECT_EQ(a[1], -0.5);
+
+    // Typical use: butter of order N gives N + 1 coefficients.
+    const auto lp = matlab::butter(2, matlab::FilterType::LowPass{0.3});
+    auto lp_b = lp.b_as_static_span<3>();
+    auto lp_a = lp.a_as_static_span<3>();
+    EXPECT_EQ(lp_b.data(), lp.b.data());
+    EXPECT_EQ(lp_a[0], 1.0);
+}
+
+TEST(matlab_signal, sinc_symmetry_and_known_values)
+{
+    const double pi = std::numbers::pi;
+    for (double x : {1e-8, 1e-4, 0.1, 0.5, 1.0, 1.5, 2.5, 7.25, 1e3 + 0.5}) {
+        EXPECT_EQ(matlab::sinc(-x), matlab::sinc(x)) << x;
+    }
+    EXPECT_NEAR(matlab::sinc(0.5), 2 / pi, 1e-16);
+    EXPECT_NEAR(matlab::sinc(1.5), -2 / (3 * pi), 1e-16);
+    EXPECT_NEAR(matlab::sinc(2.5), 2 / (5 * pi), 1e-16);
+    EXPECT_NEAR(matlab::sinc(0.25), std::sin(pi / 4) / (pi / 4), 1e-16);
+    // Far from zero, between integers: 1/(pi x) with alternating sign.
+    EXPECT_NEAR(matlab::sinc(1e6 + 0.5), 1 / (pi * (1e6 + 0.5)), 1e-15);
+    EXPECT_NEAR(matlab::sinc(1e6 + 1.5), -1 / (pi * (1e6 + 1.5)), 1e-15);
+    EXPECT_TRUE(std::isnan(matlab::sinc(NAN)));
+}
+
+TEST(matlab_signal, sinc_series_threshold)
+{
+    // detail::sinc_pi switches from sin(x)/x to 1 - x^2/6 below |pi x| = 3.3 * eps^(1/4). Both sides must agree with
+    // the Taylor series to a few ulp (1 ulp just below 1.0 is 1.1e-16; sin(x)/x itself rounds by ~2 ulp).
+    const double pi = std::numbers::pi;
+    const double threshold = 3.3 * 0.0001220703125 / pi;
+    for (double f : {0.5, 0.999999, 1.0, 1.000001, 2.0}) {
+        const double x = threshold * f;
+        const double px = pi * x;
+        const double series = 1 - px * px / 6 + px * px * px * px / 120;
+        EXPECT_NEAR(matlab::sinc(x), series, 4.5e-16) << f;
+        EXPECT_NEAR(matlab::sinc(-x), series, 4.5e-16) << f;
     }
 }
