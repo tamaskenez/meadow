@@ -25,10 +25,10 @@ depends on. Writing tests in this order means each test only relies on construct
 | 9 | `compat::detail::Println`, `compat::println` | function object / using | `compat.h` | 6 | — |
 | 10 | `detail::float_to_int_cast_core` | function template | `detail/float_to_int_cast_core.h` | — | (via `cppext.ifloor` etc.) |
 | 11 | `AF2`, `AF3`, `AF4`, `AI2`, `AI3`, `AI4`, `AD2`, `AD3`, `AD4` | type aliases | `array.h` | — | — |
-| 12 | `span_from_data_size` | function template | `span.h` | — | — |
-| 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | — |
-| 14 | `mdspan_from_data_size_stride` | function template | `span.h` | — | — |
-| 15 | `erase_with_back` | function template | `vector.h` | — | — |
+| 12 | `span_from_data_size` | function template | `span.h` | — | `span.span_from_data_size_vector`, `span.span_from_data_size_const_and_empty`, `span.span_from_data_size_array_string_and_signed_size` |
+| 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | `span.mdspan_using_data_and_size` |
+| 14 | `mdspan_from_data_size_stride` | function template | `span.h` | — | `span.mdspan_from_data_size_stride` |
+| 15 | `erase_with_back` | function template | `vector.h` | — | `vector.erase_with_back_middle_moves_last_into_place`, `vector.erase_with_back_first_and_last`, `vector.erase_with_back_single_element`, `vector.erase_with_back_until_empty`, `vector.erase_with_back_move_only` |
 | 16 | `SaturatingRingVector<T, N>` (`push_back` ×2, `emplace_back`) | class template | `ring.h` | — | `ring.emplace_back_fills_then_wraps`, `ring.push_back_then_emplace_back`, `ring.emplace_back_multiple_arguments` |
 | 17 | `unique_token` | class | `unique_token.h` | — | — |
 | 18 | `EVARIANT_DECLARE_E_V` (generates `V`, `E`, `enum_of`) | macro | `evariant.h` | — | `evariant.T1`, `evariant.T2` |
@@ -264,9 +264,8 @@ depends on. Writing tests in this order means each test only relies on construct
 
 ### Untested public constructs (candidates for the next tests), in dependency order
 
-- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `span.h` (12–14), `erase_with_back` (15),
-  `unique_token` (17), `range_plus_equals`, `range_minus_equals`,
-  `range_multiply_equals` (24–26), `TransferFunctionCoeffs::*_as_static_span` (42), `sdl_main.h`, `sdl_clock` (45–48).
+- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `unique_token` (17), `range_plus_equals`,
+  `range_minus_equals`, `range_multiply_equals` (24–26), `TransferFunctionCoeffs::*_as_static_span` (42), `sdl_main.h`, `sdl_clock` (45–48).
 - **Layer 1 (`cppext.h`):** `BEGIN_END`, `MOVE`, `NOP`, `HOLDS`, `CHECK` (53–62), `switch_variant` (64),
   `try_ifloor`/`try_iround`/`try_iceil` (69), `ffcast`, `ifcast`, `uscast`, `sucast`, `scast`, `ucast` (71–76),
   `TRY_OR_FAIL`, `TRY_OR_RUNTIME_ERROR`, `TRY_OR_RETURN_UNEXPECTED`, `TRY_ASSIGN_OR_RETURN_UNEXPECTED` (77–81),
@@ -285,6 +284,8 @@ depends on. Writing tests in this order means each test only relies on construct
 Fixed:
 
 - `sul::dynamic_bitset` updated from v1.3.2 to v1.3.3 (`set`/`reset` with `len == 0` now accept `pos == size()`).
+- `span.h` called `mdspan(...)` unqualified (only compiled through `cppext.h`'s `using std::mdspan`) and used
+  unqualified `size_t`; `vector.h` used `std::prev` without `<iterator>`.
 - `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
   never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
 - `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.
