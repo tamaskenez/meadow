@@ -1,5 +1,7 @@
 #pragma once
 
+#include "meadow/cppext.h"
+
 #if MEADOW_HAS_MAGIC_ENUM
   #include <magic_enum/magic_enum.hpp>
   #include <magic_enum/magic_enum_containers.hpp>

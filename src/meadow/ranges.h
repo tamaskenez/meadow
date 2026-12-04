@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cassert>
+#include <cstddef>
 #include <ranges>
 
 #define DEFINE_RANGE_COMPOUND_ASSIGNMENT_OPERATOR(NAME, OPERATOR) \
@@ -9,11 +11,11 @@
         const auto N = std::ranges::size(xs);                     \
         if constexpr (std::ranges::sized_range<YS>) {             \
             assert(std::ranges::size(ys) == N);                   \
-            for (size_t i = 0; i < N; ++i) {                      \
+            for (std::size_t i = 0; i < N; ++i) {                 \
                 xs[i] OPERATOR ys[i];                             \
             }                                                     \
         } else {                                                  \
-            for (size_t i = 0; i < N; ++i) {                      \
+            for (std::size_t i = 0; i < N; ++i) {                 \
                 xs[i] OPERATOR ys;                                \
             }                                                     \
         }                                                         \

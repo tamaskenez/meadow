@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstddef>
 #include <utility>
 #include <vector>
 
 // Preallocated vector filling up and wrapping over, replacing old values in a circular manner when pushing items into
 // it, keeping the last N items.
-template<class T, size_t N>
+template<class T, std::size_t N>
+    requires(N > 0)
 class SaturatingRingVector
 {
 public:
@@ -18,7 +20,7 @@ public:
     }
     void push_back(const T& x)
     {
-        if (push_head > vs.size()) {
+        if (vs.size() < N) {
             vs.push_back(x);
         } else {
             vs[push_head] = x;
@@ -27,7 +29,7 @@ public:
     }
     void push_back(T&& x)
     {
-        if (push_head > vs.size()) {
+        if (vs.size() < N) {
             vs.push_back(std::move(x));
         } else {
             vs[push_head] = std::move(x);
@@ -37,10 +39,10 @@ public:
     template<class... Args>
     reference emplace_back(Args&&... args)
     {
-        if (push_head > vs.size()) {
-            vs.emplace_back(std::forward<Args...>(args...));
+        if (vs.size() < N) {
+            vs.emplace_back(std::forward<Args>(args)...);
         } else {
-            vs[push_head] = T(std::forward<Args...>(args...));
+            vs[push_head] = T(std::forward<Args>(args)...);
         }
         const auto push_head_before = push_head;
         push_head = (push_head + 1) % N;
@@ -49,5 +51,5 @@ public:
 
 private:
     vector_type vs;
-    size_t push_head = 0;
+    std::size_t push_head = 0;
 };

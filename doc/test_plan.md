@@ -1,0 +1,300 @@
+# Test plan: inventory of constructs
+
+All functions, types and macros in `src/meadow`, in dependency order: every construct comes **after** everything it
+depends on. Writing tests in this order means each test only relies on constructs that already have tests.
+
+- **Depends on** lists project constructs only (not the standard library or third-party libraries). Numbers refer to
+  the `#` column.
+- **Existing tests** lists the current `Suite.test` cases that exercise the construct directly. `—` means none yet.
+- Constructs in anonymous namespaces and private members are listed with *(internal)*: test them through the public
+  construct that uses them.
+- Dependency cycles inside one class (e.g. mutually recursive members) are listed together as one entry.
+
+## Layer 0: no project dependencies
+
+| # | Construct | Kind | Where | Depends on | Existing tests |
+|---|-----------|------|-------|------------|----------------|
+| 1 | `std::inplace_vector` (vendored, Gonzalo Brito Gadeschi) | class template | `detail/inplace_vector_impl.h` | — | — (vendored) |
+| 2 | `inplace_vector.h` selection: `<inplace_vector>` if `__cpp_lib_inplace_vector`, else #1 | header switch | `inplace_vector.h` | 1 | — |
+| 3 | `sul::dynamic_bitset` (vendored, pinam45, unused in the project) | class template | `dynamic_bitset.h` | — | — (vendored) |
+| 4 | `std::generator` (vendored, Lewis Baker, unused in the project) | class template | `lewissbaker_generator.h` | — | — (vendored) |
+| 5 | `eigen_dense.h` (Eigen include with warnings suppressed) | header wrapper | `eigen_dense.h` | — | — |
+| 6 | `compat::format_string` | alias | `compat.h` | — | — |
+| 7 | `compat::detail::Format`, `compat::format` | function object / using | `compat.h` | 6 | `compat.format`, `compat.unqualified_call_with_std_arguments` |
+| 8 | `compat::detail::Print`, `compat::print` | function object / using | `compat.h` | 6 | `compat.print` |
+| 9 | `compat::detail::Println`, `compat::println` | function object / using | `compat.h` | 6 | — |
+| 10 | `detail::float_to_int_cast_core` | function template | `detail/float_to_int_cast_core.h` | — | (via `cppext.ifloor` etc.) |
+| 11 | `AF2`, `AF3`, `AF4`, `AI2`, `AI3`, `AI4`, `AD2`, `AD3`, `AD4` | type aliases | `array.h` | — | — |
+| 12 | `span_from_data_size` | function template | `span.h` | — | — |
+| 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | — |
+| 14 | `mdspan_from_data_size_stride` | function template | `span.h` | — | — |
+| 15 | `erase_with_back` | function template | `vector.h` | — | — |
+| 16 | `SaturatingRingVector<T, N>` (`push_back` ×2, `emplace_back`) | class template | `ring.h` | — | `ring.emplace_back_fills_then_wraps`, `ring.push_back_then_emplace_back`, `ring.emplace_back_multiple_arguments` |
+| 17 | `unique_token` | class | `unique_token.h` | — | — |
+| 18 | `EVARIANT_DECLARE_E_V` (generates `V`, `E`, `enum_of`) | macro | `evariant.h` | — | `evariant.T1`, `evariant.T2` |
+| 19 | `EVARIANT_CASE` | macro | `evariant.h` | 18 | `evariant.T1`, `evariant.T2` |
+| 20 | `strerrno_or_int` | function | `errno.h` | — | `test_errno.strerrno_or_int` |
+| 21 | `expected_from_all_chars` | function template | `string.h` | — | `string.expected_from_all_chars_int`, `string.expected_from_all_chars_other_types` |
+| 22 | `toupper(std::string_view)` | function | `string.h` | — | `string.toupper` |
+| 23 | `DEFINE_RANGE_COMPOUND_ASSIGNMENT_OPERATOR` (#undef'd after use) | macro | `ranges.h` | — | (via 24–27) |
+| 24 | `range_plus_equals` | function template | `ranges.h` | 23 | — |
+| 25 | `range_minus_equals` | function template | `ranges.h` | 23 | — |
+| 26 | `range_multiply_equals` | function template | `ranges.h` | 23 | — |
+| 27 | `range_divide_equals` | function template | `ranges.h` | 23 | `ranges.divide_equals` |
+| 28 | `ratio2semitones` | function template | `music.h` | — | `music.ratio2semitones` |
+| 29 | `semitones2ratio` | function template | `music.h` | — | `music.semitones2ratio` |
+| 30 | `hz2midi` | function template | `music.h` | 28 | `music.hz2midi` |
+| 31 | `midi2hz` | function template | `music.h` | 29 | `music.midi2hz` |
+| 32 | `musical_note_letter_to_semitones_from_c` | function | `music.h` | — | `music.musical_note_letter_to_semitones_from_c` |
+| 33 | `midi_note_name_to_number` | function | `music.h` | 32 | `music.midi_note_name_to_number` |
+| 34 | `NewtonDynamicsIntegrator` | enum | `physics.h` | — | (via 36) |
+| 35 | `detail::add_to_itself` | function template | `physics.h` | — | (via 36) |
+| 36 | `integrate_newton_dynamics` | function template | `physics.h` | 34, 35 | `physics.integrators_spring_mass_*` (4 tests) |
+| 37 | `matlab::mag2db` | function template | `matlab_signal.h` | — | `matlab_signal.mag2db` |
+| 38 | `matlab::pow2db` | function template | `matlab_signal.h` | — | `matlab_signal.pow2db` |
+| 39 | `matlab::db2mag` | function template | `matlab_signal.h` | — | `matlab_signal.db2mag` |
+| 40 | `matlab::db2pow` | function template | `matlab_signal.h` | — | `matlab_signal.db2pow` |
+| 41 | `matlab::FilterType::LowPass`, `HighPass`, `BandPass`, `BandStop`, `V` | structs / variant alias | `matlab_signal.h` | — | (via `butter`) |
+| 42 | `matlab::TransferFunctionCoeffs` (`b_as_static_span`, `a_as_static_span`) | struct | `matlab_signal.h` | — | — |
+| 43 | `matlab::rectwin_fn` | function | `matlab_signal.h` | — | `matlab_signal.rectwin_fn` |
+| 44 | `matlab::detail::sinc_pi` | function | `matlab_signal.cpp` | — | (via `sinc`) |
+| 45 | `SDLApp` (abstract: `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit`) | class | `sdl/SDLApp.h` | — | — |
+| 46 | `make_sdl_app` (declared, implemented by the consumer) | function declaration | `sdl/sdl_main.h` | 45 | — |
+| 47 | `SDL_AppInit`, `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit` (SDL callbacks) | inline functions | `sdl/sdl_main.h` | 45, 46 | — |
+| 48 | `sdl_clock` (`now`, `from_ticks_ns`, `duration_from_seconds`, `is_steady`) | class (clock) | `sdl/sdl.h` | — | — |
+| 49 | `SDLGPUDeviceInfo` | struct | `sdl/sdl.h` | — | — |
+| 50 | `SDLRendererInfo` | struct | `sdl/sdl.h` | 49 | — |
+
+## Layer 1: `cppext.h` (the prelude used by everything else)
+
+| # | Construct | Kind | Where | Depends on | Existing tests |
+|---|-----------|------|-------|------------|----------------|
+| 51 | Namespace aliases `chr`, `fs`, `num`, `ra`, `this_thread`, `vi` | namespace aliases | `cppext.h` | — | — |
+| 52 | Global `using std::...` declarations (`MEADOW_NO_USING_STD` opt-out), incl. `format`/`print`/`println` and float math overloads | using-declarations | `cppext.h` | 7, 8, 9 | `compat.unqualified_call_with_std_arguments` |
+| 53 | `BEGIN_END` | macro | `cppext.h` | — | — |
+| 54 | `MOVE` | macro | `cppext.h` | — | — |
+| 55 | `meadow_inline_void_function_with_empty_body`, `NOP` | function / macro | `cppext.h` | — | — |
+| 56 | `UNUSED` | macro | `cppext.h` | — | — |
+| 57 | `NODIS` | macro | `cppext.h` | — | — |
+| 58 | `MEADOW_PP_CAT_II`, `MEADOW_PP_CAT_I`, `MEADOW_PP_CAT` | macros | `cppext.h` | — | `cppext.PP_CAT` |
+| 59 | `MEADOW_PP_STRINGIZE_I`, `MEADOW_PP_STRINGIZE_A`, `MEADOW_PP_STRINGIZE` | macros | `cppext.h` | — | `cppext.PP_STRINGIZE` |
+| 60 | `HOLDS` | macro | `cppext.h` | — | — |
+| 61 | `meadow_check_failed_handler` (without absl) | function | `cppext.h` / `.cpp` | 52 | — |
+| 62 | `CHECK` (without absl: `assert` in debug, 61 in release; with absl: absl's `CHECK`) | macro | `cppext.h` | 61 | — |
+| 63 | `overloaded` + deduction guide | struct template | `cppext.h` | — | (via 64) |
+| 64 | `switch_variant` | function template | `cppext.h` | 63 | — |
+| 65 | `indices_of` | function | `cppext.h` | — | `cppext.indices_of` |
+| 66 | `std::ranges::views::enumerate` backport (only without `__cpp_lib_ranges_enumerate`) | function template | `cppext.h` | — | `cppext.enumerate`, `cppext.enumerate_index_type`, `cppext.enumerate_sized_common` |
+| 67 | `ifloor`, `iround`, `iceil` | function templates | `cppext.h` | 10, 52 | `cppext.ifloor`, `cppext.iround`, `cppext.iceil` |
+| 68 | `detail::try_float_to_int_cast_core` | function template | `cppext.h` | — | (via 69) |
+| 69 | `try_ifloor`, `try_iround`, `try_iceil` | function templates | `cppext.h` | 68, 52 | — |
+| 70 | `iicast` | function template | `cppext.h` | — | `cppext.iicast` |
+| 71 | `ffcast` | function template | `cppext.h` | — | — |
+| 72 | `ifcast` | function template | `cppext.h` | — | — |
+| 73 | `uscast` | function template | `cppext.h` | — | — |
+| 74 | `sucast` | function template | `cppext.h` | — | — |
+| 75 | `scast` | function template | `cppext.h` | — | — |
+| 76 | `ucast` | function template | `cppext.h` | — | — |
+| 77 | `TRY_OR_FAIL` (absl only; `void` specialization) | function template | `cppext.h` | 54, 57 | — |
+| 78 | `TRY_OR_RUNTIME_ERROR` (`void` specialization) | function template | `cppext.h` | 54, 57 | — |
+| 79 | `TRY_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | — |
+| 80 | `MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | (via 81) |
+| 81 | `TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | 58, 80 | — |
+| 82 | `hash_value` | function template | `cppext.h` | — | — |
+| 83 | `hash_combine` | function template | `cppext.h` | 82 | — |
+| 84 | `hash_range(first, last)`, `hash_range(seed, first, last)` | function templates | `cppext.h` | 83 | — |
+| 85 | `std::hash<std::pair<A, B>>` | class template specialization | `cppext.h` | 82, 83 | — |
+| 86 | `remove_prefix`, `remove_postfix` | function templates | `cppext.h` | 73 | `cppext.remove_prefix`, `cppext.remove_postfix` |
+| 87 | `without_prefix`, `without_postfix` | function templates | `cppext.h` | 86 | — |
+| 88 | `vi_iota` | function template | `cppext.h` | 51, 70 | — |
+| 89 | `to_void_ptr` | function template | `cppext.h` | — | — |
+| 90 | `detail::signed_subtract_core` | function | `cppext.h` | — | (via 91) |
+| 91 | `signed_subtract` | function template | `cppext.h` | 70, 90 | `cppext.signed_subtract` |
+| 92 | `try_fopen` | function | `cppext.h` / `.cpp` | 52, 57 | — |
+
+## Layer 2: small modules built on `cppext.h`
+
+| # | Construct | Kind | Where | Depends on | Existing tests |
+|---|-----------|------|-------|------------|----------------|
+| 93 | `IfMissing` | enum | `file.h` | — | — |
+| 94 | `read_file_to_string` | function | `file.h` / `.cpp` | 51, 52, 57, 70, 93 | — |
+| 95 | `write_string_to_file` | function | `file.h` / `.cpp` | 51, 52, 57, 70 | — |
+| 96 | `try_temp_directory_path` | function | `filesystem.h` / `.cpp` | 51, 57 | — |
+| 97 | `enum_cast_from_any_int` (magic_enum only) | function template | `enum.h` | — | — |
+| 98 | `enum_cast_from_round_float` (magic_enum only) | function template | `enum.h` | 69 | — |
+| 99 | `Flags<E>` (`operator&`, `operator|`, `any`, `all`) (magic_enum only) | class template | `enum.h` | — | `enum.T1` |
+| 100 | `operator|(E, E)` → `Flags<E>` | function template | `enum.h` | 99 | `enum.T1` |
+| 101 | `square` | function template | `math.h` | — | — |
+| 102 | `extremumOfParabola(ym1, y0, yp1)` | function | `math.h` / `.cpp` | — | `math.extremumOfParabola` |
+| 103 | `is_even`, `is_odd` | function templates | `math.h` | — | `math.is_even`, `math.is_odd` |
+| 104 | `sgn` (floating, signed, unsigned overloads) | function templates | `math.h` | — | `math.sgn_floating`, `math.sgn_signed_integral`, `math.sgn_unsigned_integral` |
+| 105 | `modulo` (floating, integral overloads) | function templates | `math.h` | — | `math.modulo_floating_point`, `math.module_integral` |
+| 106 | `detail::integrals_of_same_signedness` | concept | `math.h` | — | `math.integer_division_signedness_and_types` |
+| 107 | `detail::sign_of_twice_abs_remainder_minus_abs_divisor` | function template | `math.h` | — | (via 109) |
+| 108 | `detail::HalfRounding` | enum | `math.h` | — | (via 109) |
+| 109 | `detail::divide_and_round_to_nearest` | function template | `math.h` | 107, 108 | (via 111, 112) |
+| 110 | `divide_and_floor` | function template | `math.h` | 106 | `math.divide_and_floor`, `math.integer_division_*` |
+| 111 | `divide_and_round_upwards` | function template | `math.h` | 106, 109 | `math.divide_and_round_upwards`, `math.integer_division_*` |
+| 112 | `divide_and_round_away` | function template | `math.h` | 106, 109 | `math.divide_and_round_away`, `math.integer_division_*` |
+| 113 | `in_cc_range` | function template | `math.h` | — | — |
+| 114 | `in_co_range` | function template | `math.h` | 52 | — |
+| 115 | `in_oo_range` | function template | `math.h` | — | — |
+| 116 | `minus_round` | function template | `math.h` | 52 | — |
+| 117 | `equal_epsilon(x, y, eps)` | function template | `math.h` | 113 | — |
+| 118 | `equal_epsilon(span, span, eps)` | function template | `math.h` | 117 | — |
+| 119 | `round_to_digits` | function template | `math.h` | 52, 71 | — |
+| 120 | `regspace` (floating overload) | function template | `math.h` | 67, 72 | `math.regspace` |
+| 121 | `regspace` (integral overload) | function template | `math.h` | 70 | `math.regspace` |
+| 122 | `floor_frac` | function template | `math.h` | 52 | `math.floor_frac` |
+| 123 | `ifloor_frac` | function template | `math.h` | 10, 52 | `math.ifloor_frac` |
+| 124 | `VarianceNorm` | enum | `math.h` | — | (via 125) |
+| 125 | `RunningStat` (`operator()`, `reset`, `count`, `mean`, `min`, `max`, `range`, `var`, `stddev`) | class | `math.h` / `.cpp` | 57, 72, 124 | `math.RunningStat_*` (6 tests) |
+
+## Layer 3: `matlab`, statistics, signal, finance
+
+| # | Construct | Kind | Where | Depends on | Existing tests |
+|---|-----------|------|-------|------------|----------------|
+| 126 | `MatrixReader<T>` | struct template | `matlab.h` | 54 | — |
+| 127 | `matlab::rad2deg`, `matlab::deg2rad` | function templates | `matlab.h` | 51 | `matlab.rad2deg`, `matlab.deg2rad` |
+| 128 | `matlab::detail::saveAscii_core` | function | `matlab.h` / `.cpp` | 20, 52, 62, 92 | (via 129) |
+| 129 | `matlab::saveAscii(path, span)`, `matlab::saveAscii(path, MatrixReader)` | function templates | `matlab.h` | 52, 126, 128 | — |
+| 130 | `matlab::mean<R>(xs)` | function template | `matlab.h` | 51, 62, 72 | `matlab.mean_int` |
+| 131 | `matlab::mean(xs)` (floating element type) | function template | `matlab.h` | 130 | `matlab.mean` |
+| 132 | `matlab::interp1` | function template | `matlab.h` | 51, 52 | `matlab.interp1` |
+| 133 | `matlab::nextpow2` | function template | `matlab.h` | 70 | `matlab.nextpow2_int8_t`, `matlab.nextpow2_uint8_t`, `matlab.nextpow2_int` |
+| 134 | `matlab::sum` | function | `matlab.h` / `.cpp` | 53 | — |
+| 135 | `matlab::operator/=(vector<double>&, double)` | function | `matlab.h` / `.cpp` | — | — |
+| 136 | `matlab::polyfit1` | function template (float, double) | `matlab.h` / `.cpp` | 51, 62, 72, 101 | `matlab.polyfit1` |
+| 137 | `matlab::polyval` (float, double, complex instantiations) | function template | `matlab.h` / `.cpp` | — | `matlab.polyval` |
+| 138 | `matlab::detail::polyder_noalloc_core` | function template | `matlab.h` / `.cpp` | 62, 72, 88 | (via 139, 140) |
+| 139 | `matlab::polyder` | function template | `matlab.h` / `.cpp` | 138 | `matlab.polyder` |
+| 140 | `matlab::polyder_noalloc<N>` | function template | `matlab.h` | 2, 138 | `matlab.polyder_noalloc` |
+| 141 | `matlab::real_roots2` | function template | `matlab.h` / `.cpp` | 2, 101 | `matlab.roots2` |
+| 142 | `matlab::polyfit` (Eigen only) | function | `matlab.h` / `.cpp` | 5, 52, 62, 70, 74 | `matlab.polyfit` |
+| 143 | `matlab::linspace` | function | `matlab.h` / `.cpp` | 72 | `matlab.linspace` |
+| 144 | `matlab::logspace` | function | `matlab.h` / `.cpp` | 52, 72 | `matlab.logspace` |
+| 145 | `matlab::datenum(local_days)` | function | `matlab.h` / `.cpp` | 51, 72 | `matlab.datenum` |
+| 146 | `matlab::datenum(year_month_day)` | function | `matlab.h` / `.cpp` | 145 | `matlab.datenum` |
+| 147 | `matlab::datenum(int y, int m, int d)` | function | `matlab.h` / `.cpp` | 70, 146 | `matlab.datenum` |
+| 148 | `matlab::normalizationDivisor` *(internal)* | function | `matlab.cpp` | 62, 72 | (via 150, 151) |
+| 149 | `matlab::DeviationSums`, `matlab::deviationSums` *(internal)* | struct / function | `matlab.cpp` | 62, 101, 131 | (via 150) |
+| 150 | `matlab::cov` | function | `matlab.h` / `.cpp` | 148, 149 | `matlab.cov`, `matlab.cov2` |
+| 151 | `matlab::var` | function | `matlab.h` / `.cpp` | 101, 131, 148 | `matlab.var` |
+| 152 | `matlab::std` | function | `matlab.h` / `.cpp` | 151 | `matlab.std` |
+| 153 | `extremumOfParabola<R>(span xs, span ys)` (Eigen only) | function template | `math.h` / `.cpp` | 5, 71, 73, 101, 130 | `math.extremumOfParabola2` |
+| 154 | `matlab::corr` | function | `matlab_statistics.h` / `.cpp` | 150 | `matlab_statistics.corr`, `matlab_statistics.corr2` |
+| 155 | `matlab::blackman_fn` | function | `matlab_signal.h` / `.cpp` | 51 | `matlab_signal.blackman_fn` |
+| 156 | `matlab::blackman` | function | `matlab_signal.h` / `.cpp` | 51, 74, 88 | — |
+| 157 | `matlab::gausswin_fn` | function | `matlab_signal.h` / `.cpp` | 72, 101 | `matlab_signal.gausswin_fn` |
+| 158 | `matlab::gausswin` | function | `matlab_signal.h` / `.cpp` | 62, 72, 74, 101 | — |
+| 159 | `matlab::hann_poisson_fn` | function | `matlab_signal.h` / `.cpp` | 51 | `matlab_signal.hann_poisson_fn` |
+| 160 | `matlab::hann_poisson` | function | `matlab_signal.h` / `.cpp` | 51, 62, 74 | `matlab_signal.hann_poisson` |
+| 161 | `matlab::kaiser_fn` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 101 | `matlab_signal.kaiser_fn` |
+| 162 | `matlab::kaiser` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 62, 74, 101 | `matlab_signal.kaiser` |
+| 163 | `matlab::sinc` | function | `matlab_signal.h` / `.cpp` | 44, 51 | `matlab_signal.sinc` |
+| 164 | `matlab::analog_proto_poles` *(internal)* | function | `matlab_signal.cpp` | 72 | (via 172) |
+| 165 | `matlab::bilinear(complex s)` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
+| 166 | `matlab::poly_from_roots` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
+| 167 | `matlab::polyval(vector<complex>, complex)` *(internal)* | function | `matlab_signal.cpp` | 137 | (via 172) |
+| 168 | `matlab::real_coeffs` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
+| 169 | `matlab::make_coeffs` *(internal)* | function | `matlab_signal.cpp` | 42, 166, 167, 168 | (via 172) |
+| 170 | `matlab::butter_lp`, `butter_hp`, `butter_bp`, `butter_bs` *(internal)* | functions | `matlab_signal.cpp` | 164, 165, 169 | (via 172) |
+| 171 | `matlab::poly_mul` *(internal)* | function | `matlab_signal.cpp` | — | (via 174) |
+| 172 | `matlab::butter` | function | `matlab_signal.h` / `.cpp` | 41, 42, 74, 170 | `matlab_signal.butter_*` (17 tests) |
+| 173 | `matlab::freqz` | function | `matlab_signal.h` / `.cpp` | 137 | `matlab_signal.freqz` |
+| 174 | `matlab::bilinear(b, a, fs, fp)` | function | `matlab_signal.h` / `.cpp` | 42, 171 | `matlab_signal.bilinear_*` (5 tests) |
+| 175 | `SharpeInputType`, `SharpeAggregation` | enums | `finance.h` | — | (via 177) |
+| 176 | `excessReturn` *(internal)* | function | `finance.cpp` | 175 | (via 177) |
+| 177 | `sharpe(span asset, span riskless, ...)`, `sharpe(span asset, double riskless, ...)` | functions | `finance.h` / `.cpp` | 62, 125, 175, 176 | `finance.sharpe_*` (5 tests) |
+| 178 | `iosr::statistics::HyndmanFanMethodType` | enum | `iosr_statistics_quantile.h` | — | (via 182) |
+| 179 | `iosr::statistics::detail::HyndmanFanMethod` | struct | `iosr_statistics_quantile.h` | — | (via 180) |
+| 180 | `iosr::statistics::detail::hyndman_fan_method` | function | `iosr_statistics_quantile.h` / `.cpp` | 178, 179 | (via 182) |
+| 181 | `iosr::statistics::weighted_index` *(internal)* | function | `iosr_statistics_quantile.cpp` | — | (via 182) |
+| 182 | `iosr::statistics::quantile` | function | `iosr_statistics_quantile.h` / `.cpp` | 52, 62, 180, 181 | `iosr_statistics_quantile.*` (4 tests) |
+
+## Layer 4: DSP, reactive state engine, SDL
+
+| # | Construct | Kind | Where | Depends on | Existing tests |
+|---|-----------|------|-------|------------|----------------|
+| 183 | `compute_quantile_lod_reference_impl` *(internal)* | function | `dsp/quantile_lod.cpp` | 62, 182 | (via 184) |
+| 184 | `compute_quantile_lod_reference` (weights, unweighted_length overloads) | functions | `dsp/quantile_lod.h` / `.cpp` | 62, 183 | `quantile_lod.reference`, `quantile_lod.reference_even_window`, `quantile_lod.reference_lod0` |
+| 185 | `Item`, `item_less`, `radix_key` *(internal)* | struct / functions | `dsp/quantile_lod.cpp` | — | (via 186) |
+| 186 | `sort_items` (LSD radix sort, `std::sort` below 64) *(internal)* | function | `dsp/quantile_lod.cpp` | 185 | (via 187) |
+| 187 | `compute_quantile_lod_optimized(..., i_begin, i_end, max_threads)` (sliding window, multi-threaded) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 180, 186 | `quantile_lod.optimized_equals_reference*`, `quantile_lod.optimized_range_tiles_equal_whole` |
+| 188 | `compute_quantile_lod_optimized(...)` (whole range) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 187 | `quantile_lod.optimized_equals_reference*` |
+| 189 | `hash64` (SplitMix64) *(internal)* | function | `dsp/quantile_lod.cpp` | — | (via 190) |
+| 190 | `compute_quantile_lod_decimated` | function | `dsp/quantile_lod.h` / `.cpp` | 62, 110, 188, 189 | `quantile_lod.decimated_*` (3 tests) |
+| 191 | `k_flush_to_zero_threshold`, `k_max_lpf_freq_fs_ratio`, `flush_to_zero` *(internal)* | constants / function | `dsp/PowerFilterBank.cpp` | — | (via 196) |
+| 192 | `PowerFilterBank::AnalogSection`, `Section`, `Band` *(internal)* | nested structs | `dsp/PowerFilterBank.h` | — | (via 193) |
+| 193 | `PowerFilterBank` 5-arg constructor (no power low-pass); `num_bands`, `band_freqs`, `band_powers` | constructor / accessors | `dsp/PowerFilterBank.h` / `.cpp` | 51, 52, 62, 67, 70, 72, 192 | `PowerFilterBank.band_freqs` |
+| 194 | `PowerFilterBank` 7-arg constructor (with power low-pass) | constructor | `dsp/PowerFilterBank.h` / `.cpp` | 193 | `PowerFilterBank.sine_peaks_in_its_band*` |
+| 195 | `PowerFilterBank::Q_for_bands_per_octave` | static function | `dsp/PowerFilterBank.h` / `.cpp` | — | `PowerFilterBank.Q_for_bands_per_octave` |
+| 196 | `PowerFilterBank::reset`, `prepare_to_play` (`prepare_to_play` calls `reset`) | member functions | `dsp/PowerFilterBank.h` / `.cpp` | 51, 62, 192 | `PowerFilterBank.bands_near_nyquist_are_inactive` |
+| 197 | `PowerFilterBank::set_lanes`, `k_default_lanes`, `k_supported_lanes` | member function / constants | `dsp/PowerFilterBank.h` / `.cpp` | 62 | `PowerFilterBank.lanes_match_scalar` |
+| 198 | `PowerFilterBank::process_bands<NS, Lanes>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 71, 191, 192 | (via 200) |
+| 199 | `PowerFilterBank::process_block_with_num_sections<NS>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 197, 198 | (via 200) |
+| 200 | `PowerFilterBank::process_block` | member function | `dsp/PowerFilterBank.h` / `.cpp` | 196, 199 | `PowerFilterBank.response_at_center_and_band_edges`, `higher_order_is_more_selective`, `no_lpf_complex_exponential_has_constant_power`, ... |
+| 201 | `last_created_rse` | global variable | `rse/ReactiveStateEngine.h` / `.cpp` | — | (via 203) |
+| 202 | `rse::Timestamp` | alias | `rse/ReactiveStateEngine.h` | — | — |
+| 203 | `rse::NodeBase` (constructor; `add_downstream_node`, `remove_downstream_node`, `set_timestamp_and_mark_downstream_nodes_out_of_date`) and `rse::ComputedNodeBase` (`register_out_of_date_observer`, `mark_this_and_downstream_nodes_out_of_date`, `call_out_of_date_observer`): mutually recursive, test together | classes | `rse/ReactiveStateEngine.h` / `.cpp` | 15, 54, 62, 201, 202 | (via 208) |
+| 204 | `rse::UpstreamNode` | variant alias | `rse/ReactiveStateEngine.h` | 203 | — |
+| 205 | `rse::as_upstream_node_pointer` | function template | `rse/ReactiveStateEngine.h` | 203, 204 | — |
+| 206 | `rse::as_node_base` *(internal)* | function | `rse/ReactiveStateEngine.cpp` | 64, 204 | (via 208) |
+| 207 | `ReactiveStateEngine` private core: `add_to_input_collector_if_needed`, `max_upstream_timestamp`, `update_if_needed_core`, `update_if_needed_core2`, `compute_and_update_upstream_nodes`, `register_updater_core_finalize`, `register_updater_core`, `register_modifier_core` *(internal)* | member functions | `rse/ReactiveStateEngine.h` / `.cpp` | 54, 62, 64, 203, 205, 206 | (via 208) |
+| 208 | `ReactiveStateEngine` public API: constructor/destructor, `register_updater` (×2), `register_modifier` (×2), `register_version`, `update_if_needed`, `get` (×2), `get_timestamp`, `update_if_needed_get_timestamp`, `mark_all_computed_nodes_out_of_date`, `set`, `set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` | class | `rse/ReactiveStateEngine.h` / `.cpp` | 201, 207 | `ReactiveStateEngine.*` (8 tests), `ReactiveStateEngineDeathTest.*` (5 tests) |
+| 209 | `rse::Computed<V>` (`register_updater`, `register_modifier`, `register_version`, `update_if_needed`, `get`, `update_if_needed_get_timestamp`): forwards to 208 | class template | `rse/ReactiveStateEngine.h` | 203, 208 | `ReactiveStateEngine.*` |
+| 210 | `rse::Value<V>` (`get`, `get_timestamp`, `set`, `set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back`): forwards to 208 | class template | `rse/ReactiveStateEngine.h` | 203, 208 | `ReactiveStateEngine.*` (`get`/`set` only) |
+| 211 | `sdl_unique_ptr<T>` + deduction guide; `DEFINE_SDL_UNIQUE_PTR` (#undef'd) generating `*_Deleter` and specializations for `SDL_Window`, `SDL_Renderer`, `SDL_Texture`, `SDL_Surface`, `SDL_Palette`, `SDL_GPUDevice`, `SDL_AudioStream` (+ `MIX_Mixer`, `MIX_Audio`, `MIX_Track`, `MIX_AudioDecoder` with SDL_mixer) | class template / macro | `sdl/sdl.h` | — | — |
+| 212 | `detail::check_sdl_handle_failure` | function | `sdl/sdl.h` / `.cpp` | 52 | (via 213) |
+| 213 | `check_sdl` | function template | `sdl/sdl.h` | 212 | — |
+| 214 | `CHECK_SDL`, `EXPECT_SDL` | macros | `sdl/sdl.h` | 213 | — |
+| 215 | `get_user_event_type_any` | function | `sdl/sdl.h` / `.cpp` | 214 | — |
+| 216 | `detail::push_sdl_user_event_any(std::any*)` | function | `sdl/sdl.h` / `.cpp` | 215 | (via 217) |
+| 217 | `push_sdl_user_event_any(T&&)` | function template | `sdl/sdl.h` | 216 | — |
+| 218 | `sdl_user_event_cast` | function | `sdl/sdl.h` / `.cpp` | — | — |
+| 219 | `sdl_event_cast<T>`; `DEFINE_SDL_EVENT_CAST_1`, `_2`, `_3`, `_FROM_TO` generating specializations for `SDL_QuitEvent`, `SDL_MouseMotionEvent`, `SDL_KeyboardEvent`, `SDL_MouseButtonEvent`, `SDL_TouchFingerEvent`, `SDL_WindowEvent` | function template / macros | `sdl/sdl.h` / `.cpp` | — | — |
+| 220 | `sdl_get_event_description` | function | `sdl/sdl.h` / `.cpp` | 70 | — |
+| 221 | `sdl_get_render_drivers` | function | `sdl/sdl.h` / `.cpp` | 62 | — |
+| 222 | `sdl_enumerate_properties_callback` *(internal)*, `sdl_enumerate_properties` | functions | `sdl/sdl.h` / `.cpp` | 214 | — |
+| 223 | `sdl_get_property_as_string` | function | `sdl/sdl.h` / `.cpp` | 52 | — |
+| 224 | `get_extensions_for_mix_decoders` (SDL_mixer only) | function | `sdl/sdl.h` / `.cpp` | 51, 214 | — |
+| 225 | `k_sdl_gpu_shader_formats` *(internal)*, `get_sdl_renderer_info` | constant / function | `sdl/sdl.h` / `.cpp` | 50, 52, 214, 222, 223 | — |
+
+## Notes
+
+### Untested public constructs (candidates for the next tests), in dependency order
+
+- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `span.h` (12–14), `erase_with_back` (15),
+  `unique_token` (17), `range_plus_equals`, `range_minus_equals`,
+  `range_multiply_equals` (24–26), `TransferFunctionCoeffs::*_as_static_span` (42), `sdl_main.h`, `sdl_clock` (45–48).
+- **Layer 1 (`cppext.h`):** `BEGIN_END`, `MOVE`, `NOP`, `HOLDS`, `CHECK` (53–62), `switch_variant` (64),
+  `try_ifloor`/`try_iround`/`try_iceil` (69), `ffcast`, `ifcast`, `uscast`, `sucast`, `scast`, `ucast` (71–76),
+  `TRY_OR_FAIL`, `TRY_OR_RUNTIME_ERROR`, `TRY_OR_RETURN_UNEXPECTED`, `TRY_ASSIGN_OR_RETURN_UNEXPECTED` (77–81),
+  the hash functions (82–85), `without_prefix`/`without_postfix` (87), `vi_iota` (88), `to_void_ptr` (89),
+  `try_fopen` (92).
+- **Layer 2:** `read_file_to_string`, `write_string_to_file` (94, 95), `try_temp_directory_path` (96),
+  `enum_cast_from_any_int`, `enum_cast_from_round_float` (97, 98), `square` (101), `in_cc_range`, `in_co_range`,
+  `in_oo_range` (113–115), `minus_round` (116), `equal_epsilon` (117, 118), `round_to_digits` (119).
+- **Layer 3:** `MatrixReader`, `saveAscii` (126, 129), `matlab::sum`, `matlab::operator/=` (134, 135), `blackman` (156),
+  `gausswin` (158).
+- **Layer 4:** `Value::set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` (210), and all of
+  `sdl.h` (211–225, needs SDL; most of it needs an initialized video subsystem).
+
+### Issues noticed while building the inventory
+
+Fixed:
+
+- `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
+  never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
+- `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.
+- `math.h`, `enum.h` (now include `cppext.h`) and `ranges.h`, `ring.h` (now include `<cassert>`/`<cstddef>`) relied on
+  the precompiled header for some of their dependencies; they now compile on their own.
+
+Still relevant for testing:
+
+- Conditionally compiled constructs need the matching configuration to be tested: absl (`TRY_OR_FAIL`, absl `CHECK`
+  vs. 61/62, and `PowerFilterBank`, which streams into `CHECK` and so needs absl), fmt
+  (`compat::detail::*`), Eigen (142, 153), `cyl_bessel_i`/Boost (161, 162), magic_enum (97–100), SDL/SDL_mixer
+  (211–225), `__cpp_lib_ranges_enumerate` (66), `__cpp_lib_inplace_vector` (1, 2).
+- Dead code: the `#if 0` undo/redo parts of `ReactiveStateEngine` (`UndoableValue`, `ScopedUndoables`, `*_with_undo`,
+  `UndoRedoNode*`) are not listed above. `evariant.cpp` contains only an include.

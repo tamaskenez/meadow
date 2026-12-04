@@ -1,6 +1,6 @@
 #pragma once
 
-#include "detail/float_to_int_cast_core.h"
+#include "meadow/cppext.h"
 
 #include <algorithm>
 #include <cassert>
