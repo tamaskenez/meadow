@@ -47,7 +47,9 @@ target_precompile_headers(meadow
     PRIVATE pch.h
 )
 target_include_directories(meadow
-    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>/include
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>/..
+        $<INSTALL_INTERFACE:include
 )
 
 if(HAVE_CYL_BESSEL_I)

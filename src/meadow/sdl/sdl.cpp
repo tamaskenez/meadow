@@ -1,4 +1,4 @@
-#include "meadow/sdl.h"
+#include "meadow/sdl/sdl.h"
 
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_timer.h>
