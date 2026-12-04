@@ -50,10 +50,242 @@ TEST(cppext, iceil)
     EXPECT_EQ(iceil<int>(1.1), 2);
 }
 
+TEST(cppext, ifloor_iround_iceil_more)
+{
+    // Float argument, unsigned and 64-bit results.
+    static_assert(std::is_same_v<decltype(ifloor<int64_t>(0.0f)), int64_t>);
+    EXPECT_EQ(ifloor<int>(2.7f), 2);
+    EXPECT_EQ(iround<int>(2.5f), 3);
+    EXPECT_EQ(iceil<int>(2.1f), 3);
+    EXPECT_EQ(ifloor<unsigned>(3.9), 3u);
+    EXPECT_EQ(iround<uint8_t>(-0.4), 0); // round(-0.4) == -0.0, still in range
+    EXPECT_EQ(iceil<uint8_t>(-0.9), 0);
+
+    // Rounding is half away from zero.
+    EXPECT_EQ(iround<int>(-2.5), -3);
+    EXPECT_EQ(iround<int>(2.5), 3);
+
+    // Values at the edge of the result range.
+    EXPECT_EQ(ifloor<int8_t>(127.9), 127);
+    EXPECT_EQ(iceil<int8_t>(-128.9), -128);
+    EXPECT_EQ(ifloor<uint8_t>(255.5), 255);
+    EXPECT_EQ(ifloor<int64_t>(-0x1p63), std::numeric_limits<int64_t>::min());
+    EXPECT_EQ(ifloor<int64_t>(std::nextafter(0x1p63, 0.0)), int64_t{0x7FFF'FFFF'FFFF'FC00});
+    EXPECT_EQ(ifloor<int32_t>(std::nextafter(0x1p31f, 0.0f)), 0x7FFF'FF80);
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, ifloor_iround_iceil_out_of_range_asserts)
+{
+    EXPECT_DEATH((void)ifloor<int8_t>(128.0), "");
+    EXPECT_DEATH((void)iceil<int8_t>(127.1), "");
+    EXPECT_DEATH((void)iround<uint8_t>(-0.5), "");
+    EXPECT_DEATH((void)ifloor<int>(std::numeric_limits<double>::quiet_NaN()), "");
+    EXPECT_DEATH((void)ifloor<int>(std::numeric_limits<double>::infinity()), "");
+    // max() of these types rounds up to 2^63 / 2^31 / 2^64 in the floating point type.
+    EXPECT_DEATH((void)ifloor<int64_t>(0x1p63), "");
+    EXPECT_DEATH((void)ifloor<int32_t>(0x1p31f), "");
+    EXPECT_DEATH((void)ifloor<uint64_t>(0x1p64), "");
+}
+#endif
+
+TEST(cppext, try_ifloor_iround_iceil)
+{
+    static_assert(std::is_same_v<decltype(try_ifloor<uint16_t>(0.0)), std::optional<uint16_t>>);
+    static_assert(std::is_same_v<decltype(try_iround<int64_t>(0.0f)), std::optional<int64_t>>);
+    static_assert(std::is_same_v<decltype(try_iceil<int8_t>(0.0)), std::optional<int8_t>>);
+
+    // Same rounding as ifloor/iround/iceil.
+    for (double x : {-2.5, -1.1, -1.0, -0.5, -0.1, 0.0, 0.1, 0.5, 1.0, 1.1, 2.5}) {
+        EXPECT_EQ(try_ifloor<int>(x), ifloor<int>(x)) << x;
+        EXPECT_EQ(try_iround<int>(x), iround<int>(x)) << x;
+        EXPECT_EQ(try_iceil<int>(x), iceil<int>(x)) << x;
+    }
+    EXPECT_EQ(try_iround<int>(2.5f), 3);
+
+    // The range is checked after rounding.
+    EXPECT_EQ(try_ifloor<int8_t>(127.9), 127);
+    EXPECT_EQ(try_iceil<int8_t>(127.9), std::nullopt);
+    EXPECT_EQ(try_iround<int8_t>(127.4), 127);
+    EXPECT_EQ(try_iround<int8_t>(127.5), std::nullopt);
+    EXPECT_EQ(try_iceil<int8_t>(-128.9), -128);
+    EXPECT_EQ(try_ifloor<int8_t>(-128.1), std::nullopt);
+    EXPECT_EQ(try_iround<uint8_t>(-0.4), 0);
+    EXPECT_EQ(try_iround<uint8_t>(-0.5), std::nullopt);
+    EXPECT_EQ(try_ifloor<uint8_t>(-0.1), std::nullopt);
+    EXPECT_EQ(try_iceil<uint8_t>(-0.9), 0);
+    EXPECT_EQ(try_ifloor<uint8_t>(255.9), 255);
+    EXPECT_EQ(try_iceil<uint8_t>(255.1), std::nullopt);
+
+    // NaN and infinities.
+    constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    EXPECT_EQ(try_ifloor<int>(nan), std::nullopt);
+    EXPECT_EQ(try_iround<int>(nan), std::nullopt);
+    EXPECT_EQ(try_iceil<int>(nan), std::nullopt);
+    EXPECT_EQ(try_ifloor<int64_t>(inf), std::nullopt);
+    EXPECT_EQ(try_iround<int64_t>(-inf), std::nullopt);
+    EXPECT_EQ(try_iceil<uint64_t>(inf), std::nullopt);
+
+    // Types whose max() is not representable in the floating point type: max() rounds up to 2^N, which must be
+    // rejected.
+    EXPECT_EQ(try_ifloor<int64_t>(0x1p63), std::nullopt);
+    EXPECT_EQ(try_ifloor<int64_t>(std::nextafter(0x1p63, 0.0)), int64_t{0x7FFF'FFFF'FFFF'FC00});
+    EXPECT_EQ(try_ifloor<int64_t>(-0x1p63), std::numeric_limits<int64_t>::min());
+    EXPECT_EQ(try_ifloor<int64_t>(std::nextafter(-0x1p63, -inf)), std::nullopt);
+    EXPECT_EQ(try_ifloor<uint64_t>(0x1p64), std::nullopt);
+    EXPECT_EQ(try_ifloor<uint64_t>(std::nextafter(0x1p64, 0.0)), uint64_t{0xFFFF'FFFF'FFFF'F800});
+    EXPECT_EQ(try_ifloor<int32_t>(0x1p31f), std::nullopt);
+    EXPECT_EQ(try_ifloor<int32_t>(std::nextafter(0x1p31f, 0.0f)), 0x7FFF'FF80);
+    EXPECT_EQ(try_ifloor<int32_t>(-0x1p31f), std::numeric_limits<int32_t>::min());
+    EXPECT_EQ(try_ifloor<uint32_t>(0x1p32f), std::nullopt);
+    // Here max() is exact in double.
+    EXPECT_EQ(try_ifloor<int32_t>(2147483647.0), std::numeric_limits<int32_t>::max());
+    EXPECT_EQ(try_ifloor<int32_t>(2147483648.0), std::nullopt);
+}
+
 TEST(cppext, iicast)
 {
     static_assert(std::is_same_v<decltype(iicast<uint16_t>(int8_t(0))), uint16_t>);
     EXPECT_EQ(iicast<uint8_t>(255), uint8_t(255));
+    EXPECT_EQ(iicast<int8_t>(-128), int8_t(-128));
+    EXPECT_EQ(iicast<int64_t>(-1), int64_t{-1});
+    EXPECT_EQ(iicast<uint64_t>(std::numeric_limits<int64_t>::max()), uint64_t{0x7FFF'FFFF'FFFF'FFFF});
+    EXPECT_EQ(iicast<int32_t>(uint64_t{0x7FFF'FFFF}), std::numeric_limits<int32_t>::max());
+    EXPECT_EQ(iicast<size_t>(ptrdiff_t{42}), size_t{42});
+    static_assert(iicast<int>(uint8_t{200}) == 200);
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, iicast_out_of_range_asserts)
+{
+    EXPECT_DEATH((void)iicast<uint8_t>(256), "");
+    EXPECT_DEATH((void)iicast<uint32_t>(-1), "");
+    EXPECT_DEATH((void)iicast<int8_t>(uint8_t{128}), "");
+    EXPECT_DEATH((void)iicast<int64_t>(std::numeric_limits<uint64_t>::max()), "");
+}
+#endif
+
+TEST(cppext, ffcast)
+{
+    static_assert(std::is_same_v<decltype(ffcast<float>(0.0)), float>);
+    static_assert(std::is_same_v<decltype(ffcast<double>(0.0f)), double>);
+    static_assert(std::is_same_v<decltype(ffcast<long double>(0.0)), long double>);
+    EXPECT_EQ(ffcast<double>(0.5f), 0.5);
+    EXPECT_EQ(ffcast<float>(0.25), 0.25f);
+    EXPECT_EQ(ffcast<float>(0.1), 0.1f); // Rounds to nearest.
+    EXPECT_TRUE(std::isinf(ffcast<float>(1e300)));
+    EXPECT_TRUE(std::isnan(ffcast<float>(std::numeric_limits<double>::quiet_NaN())));
+    static_assert(ffcast<double>(1.5f) == 1.5);
+}
+
+TEST(cppext, ifcast)
+{
+    static_assert(std::is_same_v<decltype(ifcast<double>(0)), double>);
+    static_assert(std::is_same_v<decltype(ifcast<float>(uint64_t{0})), float>);
+    EXPECT_EQ(ifcast<double>(-3), -3.0);
+    EXPECT_EQ(ifcast<float>(size_t{7}), 7.0f);
+    EXPECT_EQ(ifcast<double>(int64_t{1} << 53), 0x1p53);
+    EXPECT_EQ(ifcast<double>(std::numeric_limits<int64_t>::min()), -0x1p63);
+    EXPECT_EQ(ifcast<double>(std::numeric_limits<uint64_t>::max()), 0x1p64); // Rounds to nearest.
+    EXPECT_EQ(ifcast<float>(16777217), 16777216.0f);
+    static_assert(ifcast<double>(2) == 2.0);
+}
+
+namespace
+{
+template<class T>
+concept can_uscast = requires(T x) { uscast(x); };
+template<class T>
+concept can_sucast = requires(T x) { sucast(x); };
+template<class T>
+concept can_scast = requires(T x) { scast(x); };
+template<class T>
+concept can_ucast = requires(T x) { ucast(x); };
+} // namespace
+
+TEST(cppext, uscast)
+{
+    static_assert(std::is_same_v<decltype(uscast(uint8_t{0})), int8_t>);
+    static_assert(std::is_same_v<decltype(uscast(0u)), int>);
+    static_assert(std::is_same_v<decltype(uscast(size_t{0})), std::make_signed_t<size_t>>);
+    static_assert(can_uscast<unsigned>);
+    static_assert(!can_uscast<int>);
+    static_assert(!can_uscast<double>);
+    EXPECT_EQ(uscast(0u), 0);
+    EXPECT_EQ(uscast(uint8_t{127}), int8_t{127});
+    EXPECT_EQ(uscast(uint64_t{0x7FFF'FFFF'FFFF'FFFF}), std::numeric_limits<int64_t>::max());
+    static_assert(uscast(5u) == 5);
+}
+
+TEST(cppext, sucast)
+{
+    static_assert(std::is_same_v<decltype(sucast(int8_t{0})), uint8_t>);
+    static_assert(std::is_same_v<decltype(sucast(0)), unsigned>);
+    static_assert(std::is_same_v<decltype(sucast(ptrdiff_t{0})), std::make_unsigned_t<ptrdiff_t>>);
+    static_assert(can_sucast<int>);
+    static_assert(!can_sucast<unsigned>);
+    static_assert(!can_sucast<double>);
+    EXPECT_EQ(sucast(0), 0u);
+    EXPECT_EQ(sucast(int8_t{127}), uint8_t{127});
+    EXPECT_EQ(sucast(std::numeric_limits<int64_t>::max()), uint64_t{0x7FFF'FFFF'FFFF'FFFF});
+    static_assert(sucast(5) == 5u);
+}
+
+TEST(cppext, scast)
+{
+    // Accepts both signed and unsigned arguments, the result is always the signed type of the same size.
+    static_assert(std::is_same_v<decltype(scast(uint16_t{0})), int16_t>);
+    static_assert(std::is_same_v<decltype(scast(int16_t{0})), int16_t>);
+    static_assert(std::is_same_v<decltype(scast(size_t{0})), std::make_signed_t<size_t>>);
+    static_assert(can_scast<int> && can_scast<unsigned>);
+    static_assert(!can_scast<double>);
+    EXPECT_EQ(scast(-5), -5);
+    EXPECT_EQ(scast(std::numeric_limits<int8_t>::min()), std::numeric_limits<int8_t>::min());
+    EXPECT_EQ(scast(uint8_t{127}), int8_t{127});
+    EXPECT_EQ(scast(uint64_t{0x7FFF'FFFF'FFFF'FFFF}), std::numeric_limits<int64_t>::max());
+    static_assert(scast(5u) == 5);
+}
+
+TEST(cppext, ucast)
+{
+    // Accepts both signed and unsigned arguments, the result is always the unsigned type of the same size.
+    static_assert(std::is_same_v<decltype(ucast(int16_t{0})), uint16_t>);
+    static_assert(std::is_same_v<decltype(ucast(uint16_t{0})), uint16_t>);
+    static_assert(std::is_same_v<decltype(ucast(ptrdiff_t{0})), std::make_unsigned_t<ptrdiff_t>>);
+    static_assert(can_ucast<int> && can_ucast<unsigned>);
+    static_assert(!can_ucast<double>);
+    EXPECT_EQ(ucast(5), 5u);
+    EXPECT_EQ(ucast(std::numeric_limits<uint8_t>::max()), std::numeric_limits<uint8_t>::max());
+    EXPECT_EQ(ucast(int8_t{127}), uint8_t{127});
+    EXPECT_EQ(ucast(std::numeric_limits<int64_t>::max()), uint64_t{0x7FFF'FFFF'FFFF'FFFF});
+    static_assert(ucast(5) == 5u);
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, signedness_casts_out_of_range_assert)
+{
+    EXPECT_DEATH((void)uscast(uint8_t{128}), "");
+    EXPECT_DEATH((void)uscast(std::numeric_limits<uint64_t>::max()), "");
+    EXPECT_DEATH((void)sucast(-1), "");
+    EXPECT_DEATH((void)sucast(std::numeric_limits<int64_t>::min()), "");
+    EXPECT_DEATH((void)scast(std::numeric_limits<unsigned>::max()), "");
+    EXPECT_DEATH((void)ucast(int8_t{-1}), "");
+}
+#endif
+
+TEST(cppext, HOLDS)
+{
+    std::variant<int, string> v = 3;
+    EXPECT_TRUE(HOLDS(v, int));
+    EXPECT_FALSE(HOLDS(v, string));
+    v = "x";
+    EXPECT_FALSE(HOLDS(v, int));
+    EXPECT_TRUE(HOLDS(v, string));
+    // Works on const variants and in constant expressions.
+    const std::variant<int, string> cv = string("y");
+    EXPECT_TRUE(HOLDS(cv, string));
+    static_assert(HOLDS((std::variant<int, double>(1.0)), double));
 }
 
 namespace

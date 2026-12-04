@@ -238,8 +238,7 @@ template<class R, class T>
     requires std::integral<R> && std::floating_point<T>
 constexpr std::optional<R> try_float_to_int_cast_core(T fx)
 {
-    if (!std::isnan(fx) && static_cast<T>(std::numeric_limits<R>::lowest()) <= fx
-        && fx <= static_cast<T>(std::numeric_limits<R>::max())) {
+    if (is_float_in_int_range<R>(fx)) {
         return static_cast<R>(fx);
     } else {
         return std::nullopt;

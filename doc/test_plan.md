@@ -23,7 +23,7 @@ depends on. Writing tests in this order means each test only relies on construct
 | 7 | `compat::detail::Format`, `compat::format` | function object / using | `compat.h` | 6 | `compat.format`, `compat.unqualified_call_with_std_arguments` |
 | 8 | `compat::detail::Print`, `compat::print` | function object / using | `compat.h` | 6 | `compat.print` |
 | 9 | `compat::detail::Println`, `compat::println` | function object / using | `compat.h` | 6 | — |
-| 10 | `detail::float_to_int_cast_core` | function template | `detail/float_to_int_cast_core.h` | — | (via `cppext.ifloor` etc.) |
+| 10 | `detail::is_float_in_int_range`, `detail::float_to_int_cast_core` | function templates | `detail/float_to_int_cast_core.h` | — | (via `cppext.ifloor_iround_iceil_more`, `cppext.ifloor_iround_iceil_out_of_range_asserts`, `cppext.try_ifloor_iround_iceil`; upper bound fixed: `max()` of 64-bit types (and 32-bit with `float`) rounded up to 2^N and was accepted) |
 | 11 | `AF2`, `AF3`, `AF4`, `AI2`, `AI3`, `AI4`, `AD2`, `AD3`, `AD4` | type aliases | `array.h` | — | — |
 | 12 | `span_from_data_size` | function template | `span.h` | — | ✅ Done: `span.span_from_data_size_vector`, `span.span_from_data_size_const_and_empty`, `span.span_from_data_size_array_string_and_signed_size` |
 | 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | ✅ Done: `span.mdspan_using_data_and_size` |
@@ -76,25 +76,25 @@ depends on. Writing tests in this order means each test only relies on construct
 | 55 | `meadow_inline_void_function_with_empty_body`, `NOP` | function / macro | `cppext.h` | — | — |
 | 56 | `UNUSED` | macro | `cppext.h` | — | — |
 | 57 | `NODIS` | macro | `cppext.h` | — | — |
-| 58 | `MEADOW_PP_CAT_II`, `MEADOW_PP_CAT_I`, `MEADOW_PP_CAT` | macros | `cppext.h` | — | `cppext.PP_CAT` |
-| 59 | `MEADOW_PP_STRINGIZE_I`, `MEADOW_PP_STRINGIZE_A`, `MEADOW_PP_STRINGIZE` | macros | `cppext.h` | — | `cppext.PP_STRINGIZE` |
-| 60 | `HOLDS` | macro | `cppext.h` | — | — |
+| 58 | `MEADOW_PP_CAT_II`, `MEADOW_PP_CAT_I`, `MEADOW_PP_CAT` | macros | `cppext.h` | — | ✅ Done: `cppext.PP_CAT` |
+| 59 | `MEADOW_PP_STRINGIZE_I`, `MEADOW_PP_STRINGIZE_A`, `MEADOW_PP_STRINGIZE` | macros | `cppext.h` | — | ✅ Done: `cppext.PP_STRINGIZE` |
+| 60 | `HOLDS` | macro | `cppext.h` | — | ✅ Done: `cppext.HOLDS` |
 | 61 | `meadow_check_failed_handler` (without absl) | function | `cppext.h` / `.cpp` | 52 | — |
 | 62 | `CHECK` (without absl: `assert` in debug, 61 in release; with absl: absl's `CHECK`) | macro | `cppext.h` | 61 | — |
 | 63 | `overloaded` + deduction guide | struct template | `cppext.h` | — | (via 64) |
 | 64 | `switch_variant` | function template | `cppext.h` | 63 | — |
-| 65 | `indices_of` | function | `cppext.h` | — | `cppext.indices_of` |
-| 66 | `std::ranges::views::enumerate` backport (only without `__cpp_lib_ranges_enumerate`) | function template | `cppext.h` | — | `cppext.enumerate`, `cppext.enumerate_index_type`, `cppext.enumerate_sized_common` |
-| 67 | `ifloor`, `iround`, `iceil` | function templates | `cppext.h` | 10, 52 | `cppext.ifloor`, `cppext.iround`, `cppext.iceil` |
-| 68 | `detail::try_float_to_int_cast_core` | function template | `cppext.h` | — | (via 69) |
-| 69 | `try_ifloor`, `try_iround`, `try_iceil` | function templates | `cppext.h` | 68, 52 | — |
-| 70 | `iicast` | function template | `cppext.h` | — | `cppext.iicast` |
-| 71 | `ffcast` | function template | `cppext.h` | — | — |
-| 72 | `ifcast` | function template | `cppext.h` | — | — |
-| 73 | `uscast` | function template | `cppext.h` | — | — |
-| 74 | `sucast` | function template | `cppext.h` | — | — |
-| 75 | `scast` | function template | `cppext.h` | — | — |
-| 76 | `ucast` | function template | `cppext.h` | — | — |
+| 65 | `indices_of` | function | `cppext.h` | — | ✅ Done: `cppext.indices_of` |
+| 66 | `std::ranges::views::enumerate` backport (only without `__cpp_lib_ranges_enumerate`) | function template | `cppext.h` | — | ✅ Done: `cppext.enumerate`, `cppext.enumerate_index_type`, `cppext.enumerate_sized_common` |
+| 67 | `ifloor`, `iround`, `iceil` | function templates | `cppext.h` | 10, 52 | ✅ Done: `cppext.ifloor`, `cppext.iround`, `cppext.iceil`, `cppext.ifloor_iround_iceil_more`, `cppext.ifloor_iround_iceil_out_of_range_asserts` |
+| 68 | `detail::try_float_to_int_cast_core` | function template | `cppext.h` | 10 | ✅ Done (via 69) |
+| 69 | `try_ifloor`, `try_iround`, `try_iceil` | function templates | `cppext.h` | 68, 52 | ✅ Done: `cppext.try_ifloor_iround_iceil` |
+| 70 | `iicast` | function template | `cppext.h` | — | ✅ Done: `cppext.iicast`, `cppext.iicast_out_of_range_asserts` |
+| 71 | `ffcast` | function template | `cppext.h` | — | ✅ Done: `cppext.ffcast` |
+| 72 | `ifcast` | function template | `cppext.h` | — | ✅ Done: `cppext.ifcast` |
+| 73 | `uscast` | function template | `cppext.h` | — | ✅ Done: `cppext.uscast`, `cppext.signedness_casts_out_of_range_assert` |
+| 74 | `sucast` | function template | `cppext.h` | — | ✅ Done: `cppext.sucast`, `cppext.signedness_casts_out_of_range_assert` |
+| 75 | `scast` | function template | `cppext.h` | — | ✅ Done: `cppext.scast`, `cppext.signedness_casts_out_of_range_assert` |
+| 76 | `ucast` | function template | `cppext.h` | — | ✅ Done: `cppext.ucast`, `cppext.signedness_casts_out_of_range_assert` |
 | 77 | `TRY_OR_FAIL` (absl only; `void` specialization) | function template | `cppext.h` | 54, 57 | — |
 | 78 | `TRY_OR_RUNTIME_ERROR` (`void` specialization) | function template | `cppext.h` | 54, 57 | — |
 | 79 | `TRY_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | — |
