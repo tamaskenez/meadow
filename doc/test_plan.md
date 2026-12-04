@@ -25,28 +25,28 @@ depends on. Writing tests in this order means each test only relies on construct
 | 9 | `compat::detail::Println`, `compat::println` | function object / using | `compat.h` | 6 | — |
 | 10 | `detail::float_to_int_cast_core` | function template | `detail/float_to_int_cast_core.h` | — | (via `cppext.ifloor` etc.) |
 | 11 | `AF2`, `AF3`, `AF4`, `AI2`, `AI3`, `AI4`, `AD2`, `AD3`, `AD4` | type aliases | `array.h` | — | — |
-| 12 | `span_from_data_size` | function template | `span.h` | — | `span.span_from_data_size_vector`, `span.span_from_data_size_const_and_empty`, `span.span_from_data_size_array_string_and_signed_size` |
-| 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | `span.mdspan_using_data_and_size` |
-| 14 | `mdspan_from_data_size_stride` | function template | `span.h` | — | `span.mdspan_from_data_size_stride` |
-| 15 | `erase_with_back` | function template | `vector.h` | — | `vector.erase_with_back_middle_moves_last_into_place`, `vector.erase_with_back_first_and_last`, `vector.erase_with_back_single_element`, `vector.erase_with_back_until_empty`, `vector.erase_with_back_move_only` |
+| 12 | `span_from_data_size` | function template | `span.h` | — | ✅ Done: `span.span_from_data_size_vector`, `span.span_from_data_size_const_and_empty`, `span.span_from_data_size_array_string_and_signed_size` |
+| 13 | `mdspan_using_data_and_size` | function template | `span.h` | — | ✅ Done: `span.mdspan_using_data_and_size` |
+| 14 | `mdspan_from_data_size_stride` | function template | `span.h` | — | ✅ Done: `span.mdspan_from_data_size_stride` |
+| 15 | `erase_with_back` | function template | `vector.h` | — | ✅ Done: `vector.erase_with_back_middle_moves_last_into_place`, `vector.erase_with_back_first_and_last`, `vector.erase_with_back_single_element`, `vector.erase_with_back_until_empty`, `vector.erase_with_back_move_only` |
 | 16 | `SaturatingRingVector<T, N>` (`push_back` ×2, `emplace_back`) | class template | `ring.h` | — | `ring.emplace_back_fills_then_wraps`, `ring.push_back_then_emplace_back`, `ring.emplace_back_multiple_arguments` |
-| 17 | `unique_token` | class | `unique_token.h` | — | — |
-| 18 | `EVARIANT_DECLARE_E_V` (generates `V`, `E`, `enum_of`) | macro | `evariant.h` | — | `evariant.T1`, `evariant.T2` |
-| 19 | `EVARIANT_CASE` | macro | `evariant.h` | 18 | `evariant.T1`, `evariant.T2` |
-| 20 | `strerrno_or_int` | function | `errno.h` | — | `test_errno.strerrno_or_int` |
-| 21 | `expected_from_all_chars` | function template | `string.h` | — | `string.expected_from_all_chars_int`, `string.expected_from_all_chars_other_types` |
-| 22 | `toupper(std::string_view)` | function | `string.h` | — | `string.toupper` |
-| 23 | `DEFINE_RANGE_COMPOUND_ASSIGNMENT_OPERATOR` (#undef'd after use) | macro | `ranges.h` | — | (via 24–27) |
-| 24 | `range_plus_equals` | function template | `ranges.h` | 23 | — |
-| 25 | `range_minus_equals` | function template | `ranges.h` | 23 | — |
-| 26 | `range_multiply_equals` | function template | `ranges.h` | 23 | — |
-| 27 | `range_divide_equals` | function template | `ranges.h` | 23 | `ranges.divide_equals` |
-| 28 | `ratio2semitones` | function template | `music.h` | — | `music.ratio2semitones` |
-| 29 | `semitones2ratio` | function template | `music.h` | — | `music.semitones2ratio` |
-| 30 | `hz2midi` | function template | `music.h` | 28 | `music.hz2midi` |
-| 31 | `midi2hz` | function template | `music.h` | 29 | `music.midi2hz` |
-| 32 | `musical_note_letter_to_semitones_from_c` | function | `music.h` | — | `music.musical_note_letter_to_semitones_from_c` |
-| 33 | `midi_note_name_to_number` | function | `music.h` | 32 | `music.midi_note_name_to_number` |
+| 17 | `unique_token` | class | `unique_token.h` | — | ✅ Done: `unique_token.default_is_valid`, `unique_token.invalidate`, `unique_token.move_construct`, `unique_token.move_assign`, `unique_token.self_move_assign_keeps_state`, `unique_token.resource_pattern_releases_once` |
+| 18 | `EVARIANT_DECLARE_E_V` (generates `V`, `E`, `enum_of`) | macro | `evariant.h` | — | ✅ Done: `evariant.T1`, `evariant.T2`, `evariant.enum_of_follows_index`, `evariant.builtin_alternative` |
+| 19 | `EVARIANT_CASE` | macro | `evariant.h` | 18 | ✅ Done: `evariant.T1`, `evariant.T2`, `evariant.case_gives_mutable_reference`, `evariant.case_on_const_variant`, `evariant.builtin_alternative` |
+| 20 | `strerrno_or_int` | function | `errno.h` | — | ✅ Done: `test_errno.strerrno_or_int`, `test_errno.strerrno_or_int_more_values`, `test_errno.strerrno_or_int_aliases` |
+| 21 | `expected_from_all_chars` | function template | `string.h` | — | ✅ Done: `string.expected_from_all_chars_int`, `string.expected_from_all_chars_other_types` |
+| 22 | `toupper(std::string_view)` | function | `string.h` | — | ✅ Done: `string.toupper`, `string.toupper_non_ascii` |
+| 23 | `DEFINE_RANGE_COMPOUND_ASSIGNMENT_OPERATOR` (#undef'd after use) | macro | `ranges.h` | — | ✅ Done: (via 24–27) |
+| 24 | `range_plus_equals` | function template | `ranges.h` | 23 | ✅ Done: `ranges.plus_equals`, `ranges.mixed_element_types_and_empty` |
+| 25 | `range_minus_equals` | function template | `ranges.h` | 23 | ✅ Done: `ranges.minus_equals` |
+| 26 | `range_multiply_equals` | function template | `ranges.h` | 23 | ✅ Done: `ranges.multiply_equals`, `ranges.mixed_element_types_and_empty` |
+| 27 | `range_divide_equals` | function template | `ranges.h` | 23 | ✅ Done: `ranges.divide_equals`, `ranges.mixed_element_types_and_empty` |
+| 28 | `ratio2semitones` | function template | `music.h` | — | ✅ Done: `music.ratio2semitones`, `music.conversions_accept_integer_and_float_arguments`, `music.conversions_round_trip` |
+| 29 | `semitones2ratio` | function template | `music.h` | — | ✅ Done: `music.semitones2ratio`, `music.conversions_accept_integer_and_float_arguments`, `music.conversions_round_trip` |
+| 30 | `hz2midi` | function template | `music.h` | 28 | ✅ Done: `music.hz2midi`, `music.conversions_accept_integer_and_float_arguments`, `music.conversions_round_trip` |
+| 31 | `midi2hz` | function template | `music.h` | 29 | ✅ Done: `music.midi2hz`, `music.conversions_accept_integer_and_float_arguments`, `music.conversions_round_trip` |
+| 32 | `musical_note_letter_to_semitones_from_c` | function | `music.h` | — | ✅ Done: `music.musical_note_letter_to_semitones_from_c`, `music.musical_note_letter_to_semitones_from_c_all_german_letters` |
+| 33 | `midi_note_name_to_number` | function | `music.h` | 32 | ✅ Done: `music.midi_note_name_to_number`, `music.midi_note_name_to_number_more`, `music.midi_note_name_to_number_case_insensitive`, `music.midi_note_name_to_number_rejects_out_of_range` |
 | 34 | `NewtonDynamicsIntegrator` | enum | `physics.h` | — | (via 36) |
 | 35 | `detail::add_to_itself` | function template | `physics.h` | — | (via 36) |
 | 36 | `integrate_newton_dynamics` | function template | `physics.h` | 34, 35 | `physics.integrators_spring_mass_*` (4 tests) |
@@ -264,8 +264,8 @@ depends on. Writing tests in this order means each test only relies on construct
 
 ### Untested public constructs (candidates for the next tests), in dependency order
 
-- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `unique_token` (17), `range_plus_equals`,
-  `range_minus_equals`, `range_multiply_equals` (24–26), `TransferFunctionCoeffs::*_as_static_span` (42), `sdl_main.h`, `sdl_clock` (45–48).
+- **Layer 0:** `compat::println` (9), `array.h` aliases (11), `TransferFunctionCoeffs::*_as_static_span` (42),
+  `sdl_main.h`, `sdl_clock` (45–48).
 - **Layer 1 (`cppext.h`):** `BEGIN_END`, `MOVE`, `NOP`, `HOLDS`, `CHECK` (53–62), `switch_variant` (64),
   `try_ifloor`/`try_iround`/`try_iceil` (69), `ffcast`, `ifcast`, `uscast`, `sucast`, `scast`, `ucast` (71–76),
   `TRY_OR_FAIL`, `TRY_OR_RUNTIME_ERROR`, `TRY_OR_RETURN_UNEXPECTED`, `TRY_ASSIGN_OR_RETURN_UNEXPECTED` (77–81),
@@ -286,6 +286,16 @@ Fixed:
 - `sul::dynamic_bitset` updated from v1.3.2 to v1.3.3 (`set`/`reset` with `len == 0` now accept `pos == size()`).
 - `span.h` called `mdspan(...)` unqualified (only compiled through `cppext.h`'s `using std::mdspan`) and used
   unqualified `size_t`; `vector.h` used `std::prev` without `<iterator>`.
+- `unique_token`: self-move-assignment invalidated the token (with the documented resource pattern the resource
+  would never be released). Covered by `unique_token.self_move_assign_keeps_state`.
+- `toupper(std::string_view)` and `musical_note_letter_to_semitones_from_c` passed a plain `char` to
+  `toupper`/`tolower`: undefined behaviour for negative chars (non-ASCII bytes). They now cast to `unsigned char`.
+  `music.cpp` also used unqualified `nullopt` (only compiled through the PCH).
+- `unique_token::operator bool` is now `explicit` (`int x = token;` compiled before).
+- `midi_note_name_to_number` now rejects notes outside the MIDI range 0..127 (`"cb-1"` gave -1, `"g#9"` gave 128,
+  huge octaves overflowed `int`) and accepts an uppercase `B` as flat (`"EB2"`), so it is really case-insensitive.
+  Covered by `music.midi_note_name_to_number_case_insensitive` and
+  `music.midi_note_name_to_number_rejects_out_of_range`.
 - `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
   never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
 - `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.

@@ -30,4 +30,6 @@ double midi2hz(T midi)
 }
 
 std::optional<int> musical_note_letter_to_semitones_from_c(char note, bool german);
+// Scientific pitch notation ("a4", "C#3", "eb2", case-insensitive) to MIDI note number (C4 = 60).
+// Returns nullopt for invalid names and for notes outside 0..127.
 std::optional<int> midi_note_name_to_number(std::string_view note);

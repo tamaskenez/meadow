@@ -43,3 +43,13 @@ TEST(string, expected_from_all_chars_other_types)
     EXPECT_EQ(expected_from_all_chars<uint8_t>("256"), std::unexpected(std::errc::result_out_of_range));
     EXPECT_EQ(expected_from_all_chars<uint8_t>("-1"), std::unexpected(std::errc::invalid_argument));
 }
+
+TEST(string, toupper_non_ascii)
+{
+    // Bytes outside ASCII (here UTF-8 "é" and a 0xFF byte) are negative as char: they must be passed through
+    // unchanged in the "C" locale, not cause undefined behaviour.
+    EXPECT_EQ(toupper("caf\xC3\xA9"), "CAF\xC3\xA9");
+    EXPECT_EQ(toupper("\xFF"), "\xFF");
+    // Embedded NUL is kept.
+    EXPECT_EQ(toupper(std::string_view("a\0b", 3)), std::string("A\0B", 3));
+}

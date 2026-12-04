@@ -1,11 +1,12 @@
 #include "meadow/music.h"
 
+#include <cctype>
 #include <charconv>
 #include <optional>
 
 std::optional<int> musical_note_letter_to_semitones_from_c(char note, bool german)
 {
-    switch (tolower(note)) {
+    switch (std::tolower(static_cast<unsigned char>(note))) {
     case 'c':
         return 0;
     case 'd':
@@ -19,7 +20,7 @@ std::optional<int> musical_note_letter_to_semitones_from_c(char note, bool germa
     case 'a':
         return 9;
     case 'h':
-        return german ? std::optional(11) : nullopt;
+        return german ? std::optional(11) : std::nullopt;
     case 'b':
         return german ? 10 : 11;
     default:
@@ -27,7 +28,8 @@ std::optional<int> musical_note_letter_to_semitones_from_c(char note, bool germa
     }
 }
 
-// Parses scientific pitch notation like "a4", "C#3", "eb2", "c-1" (case-insensitive). C4 = 60.
+// Parses scientific pitch notation like "a4", "C#3", "eb2", "EB2", "c-1" (case-insensitive). C4 = 60.
+// Returns nullopt for invalid names and for notes outside the MIDI range 0..127 (c-1..g9).
 std::optional<int> midi_note_name_to_number(std::string_view note)
 {
     if (note.empty()) {
@@ -39,7 +41,7 @@ std::optional<int> midi_note_name_to_number(std::string_view note)
     }
     note.remove_prefix(1);
     int s = *semitones;
-    for (; !note.empty() && (note[0] == '#' || note[0] == 'b'); note.remove_prefix(1)) {
+    for (; !note.empty() && (note[0] == '#' || note[0] == 'b' || note[0] == 'B'); note.remove_prefix(1)) {
         s += note[0] == '#' ? 1 : -1;
     }
     int octave = 0;
@@ -47,5 +49,10 @@ std::optional<int> midi_note_name_to_number(std::string_view note)
     if (ec != std::errc() || ptr != note.data() + note.size()) {
         return std::nullopt;
     }
-    return 12 * (octave + 1) + s;
+    // Compute in long long: a huge octave must not overflow before the range check.
+    const long long number = 12 * (static_cast<long long>(octave) + 1) + s;
+    if (number < 0 || number > 127) {
+        return std::nullopt;
+    }
+    return static_cast<int>(number);
 }

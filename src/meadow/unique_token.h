@@ -35,11 +35,13 @@ public:
     unique_token& operator=(const unique_token&) = delete;
     unique_token& operator=(unique_token&& y) noexcept
     {
-        valid_ = y.valid_;
-        y.valid_ = false;
+        if (this != &y) {
+            valid_ = y.valid_;
+            y.valid_ = false;
+        }
         return *this;
     }
-    operator bool() const
+    explicit operator bool() const
     {
         return valid_;
     }
