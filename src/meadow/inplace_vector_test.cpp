@@ -178,16 +178,12 @@ template struct std::inplace_vector<int, 0>;
 // trivial non-empty:
 template struct std::inplace_vector<int, 1>;
 template struct std::inplace_vector<int, 2>;
-  // libc++'s std::construct_at can't construct through a pointer to const (libstdc++'s can), and push_back uses it.
-  #ifndef _LIBCPP_VERSION
-template struct std::inplace_vector<const int, 3>;
-  #endif
+// The author also instantiates inplace_vector<const int, 3> and inplace_vector<const std::string, 3>. Their
+// push_back/emplace_back construct elements with std::construct_at through a pointer to const, which C++23 forbids
+// (LWG 3870): libc++ and MSVC's library reject it, so these instantiations are left out.
 
 // non-trivial
 template struct std::inplace_vector<std::string, 3>;
-  #ifndef _LIBCPP_VERSION // See `const int` above.
-template struct std::inplace_vector<const std::string, 3>;
-  #endif
 
 // move-only:
 template struct std::inplace_vector<std::unique_ptr<int>, 3>;
@@ -278,7 +274,7 @@ constexpr void test_il_assignment()
     if !consteval {
         expect_throws<std::bad_alloc>(
           [&] {
-              const vector<T, N> x = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+              [[maybe_unused]] const vector<T, N> x = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
           },
           __FILE__,
           __LINE__

@@ -51,16 +51,16 @@
 #else
   #define __IV_UNREACHABLE() __builtin_unreachable()
 #endif
-#define __IV_ASSUME(__EXPR) static_cast<void>((__EXPR) ? void(0) : __IV_UNREACHABLE())
+// meadow change: no static_cast<void> around the void expressions here and in __IV_ASSERT (GCC -Wuseless-cast).
+#define __IV_ASSUME(__EXPR) ((__EXPR) ? void(0) : __IV_UNREACHABLE())
 
 // Assert pretty printer
-#define __IV_ASSERT(...)                                                                                \
-    static_cast<void>(                                                                                  \
-      (__VA_ARGS__) ? void(0)                                                                           \
-                    : ::std::__iv_detail::__assert_failure(                                             \
-                        static_cast<const char*>(__FILE__), __LINE__, "assertion failed: " #__VA_ARGS__ \
-                      )                                                                                 \
-    )
+#define __IV_ASSERT(...)                                                                \
+    ((__VA_ARGS__) ? void(0)                                                            \
+                   : ::std::__iv_detail::__assert_failure(                              \
+                       static_cast<const char*>(__FILE__), __LINE__,                    \
+                       "assertion failed: " #__VA_ARGS__                                \
+                     ))
 
 // Assert in debug, assume in release.
 #ifdef NDEBUG
@@ -111,7 +111,8 @@ template<ranges::random_access_range __Rng, integral __Index>
 static constexpr decltype(auto) __index(__Rng&& __rng, __Index __i) noexcept
     requires(ranges::sized_range<__Rng>)
 {
-    __IV_EXPECT(static_cast<ptrdiff_t>(__i) < ranges::size(__rng));
+    // meadow change: compare as signed (GCC -Wsign-compare).
+    __IV_EXPECT(static_cast<ptrdiff_t>(__i) < static_cast<ptrdiff_t>(ranges::size(__rng)));
     return begin(::std::forward<__Rng>(__rng))[::std::forward<__Index>(__i)];
 }
 
