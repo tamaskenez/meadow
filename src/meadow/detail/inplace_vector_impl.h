@@ -32,6 +32,7 @@
  */
 #include <algorithm> // for rotate, equals, move_backwards, ...
 #include <array>
+#include <compare>    // for lexicographic three-way comparison (meadow change)
 #include <concepts>   // for lots...
 #include <cstddef>    // for size_t
 #include <cstdint>    // for fixed-width integer types
@@ -50,16 +51,16 @@
 #else
   #define __IV_UNREACHABLE() __builtin_unreachable()
 #endif
-#define __IV_ASSUME(__EXPR) static_cast<void>((__EXPR) ? void(0) : __IV_UNREACHABLE())
+// meadow change: no static_cast<void> around the void expressions here and in __IV_ASSERT (GCC -Wuseless-cast).
+#define __IV_ASSUME(__EXPR) ((__EXPR) ? void(0) : __IV_UNREACHABLE())
 
 // Assert pretty printer
-#define __IV_ASSERT(...)                                                                                \
-    static_cast<void>(                                                                                  \
-      (__VA_ARGS__) ? void(0)                                                                           \
-                    : ::std::__iv_detail::__assert_failure(                                             \
-                        static_cast<const char*>(__FILE__), __LINE__, "assertion failed: " #__VA_ARGS__ \
-                      )                                                                                 \
-    )
+#define __IV_ASSERT(...)                                                                \
+    ((__VA_ARGS__) ? void(0)                                                            \
+                   : ::std::__iv_detail::__assert_failure(                              \
+                       static_cast<const char*>(__FILE__), __LINE__,                    \
+                       "assertion failed: " #__VA_ARGS__                                \
+                     ))
 
 // Assert in debug, assume in release.
 #ifdef NDEBUG
@@ -110,7 +111,8 @@ template<ranges::random_access_range __Rng, integral __Index>
 static constexpr decltype(auto) __index(__Rng&& __rng, __Index __i) noexcept
     requires(ranges::sized_range<__Rng>)
 {
-    __IV_EXPECT(static_cast<ptrdiff_t>(__i) < ranges::size(__rng));
+    // meadow change: compare as signed (GCC -Wsign-compare).
+    __IV_EXPECT(static_cast<ptrdiff_t>(__i) < static_cast<ptrdiff_t>(ranges::size(__rng)));
     return begin(::std::forward<__Rng>(__rng))[::std::forward<__Index>(__i)];
 }
 
@@ -474,15 +476,22 @@ public:
     //  noexcept(__N == 0 || (is_nothrow_swappable_v<__T> && is_nothrow_move_constructible_v<__T>));
     // constexpr void clear() noexcept;
 
+    // meadow change: the hidden friends (==, <=>, swap) are constrained, otherwise MSVC fails to compile explicit
+    // instantiations for element types that don't support them: it instantiates hidden friends eagerly.
     constexpr friend bool operator==(const inplace_vector& __x, const inplace_vector& __y)
+        requires requires(const __T& __t) {
+            { __t == __t } -> convertible_to<bool>;
+        }
     {
         return __x.size() == __y.size() && ::std::ranges::equal(__x, __y);
     }
     // constexpr friend auto /*synth-three-way-result<T>*/
     //  operator<=>(const inplace_vector& __x, const inplace_vector& __y);
+    // meadow change: constrained like the member swap, see operator== above.
     constexpr friend void swap(
       inplace_vector& __x, inplace_vector& __y
     ) noexcept(__N == 0 || (is_nothrow_swappable_v<__T> && is_nothrow_move_constructible_v<__T>))
+        requires(movable<__T>)
     {
         __x.swap(__y);
     }
@@ -831,28 +840,27 @@ public:
         insert_range(begin(), __il);
     }
 
-    constexpr friend int /*synth-three-way-result<T>*/
-    operator<=>(const inplace_vector& __x, const inplace_vector& __y)
+    // meadow change: the original compared the sizes first and was not lexicographic (e.g. {2, 3} <=> {1, 5} gave
+    // less). This follows the standard: lexicographical_compare_three_way with synth-three-way. Constrained, so that
+    // MSVC, which instantiates hidden friends eagerly, accepts element types without comparison operators.
+    constexpr friend auto operator<=>(const inplace_vector& __x, const inplace_vector& __y)
+        requires(three_way_comparable<__T> || requires(const __T& __t) {
+            { __t < __t } -> convertible_to<bool>;
+        })
     {
-        if (__x.size() < __y.size())
-            return -1;
-        if (__x.size() > __y.size())
-            return +1;
-
-        bool __all_equal = true;
-        bool __all_less = true;
-        for (size_type __i = 0; __i < __x.size(); ++__i) {
-            if (__x[__i] < __y[__i])
-                __all_equal = false;
-            if (__x[__i] == __y[__i])
-                __all_less = false;
-        }
-
-        if (__all_equal)
-            return 0;
-        if (__all_less)
-            return -1;
-        return 1;
+        return ::std::lexicographical_compare_three_way(
+          __x.begin(), __x.end(), __y.begin(), __y.end(), [](const __T& __a, const __T& __b) {
+              if constexpr (three_way_comparable<__T>) {
+                  return __a <=> __b;
+              } else {
+                  if (__a < __b)
+                      return weak_ordering::less;
+                  if (__b < __a)
+                      return weak_ordering::greater;
+                  return weak_ordering::equivalent;
+              }
+          }
+        );
     }
 };
 
