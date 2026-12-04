@@ -475,8 +475,8 @@ public:
     //  noexcept(__N == 0 || (is_nothrow_swappable_v<__T> && is_nothrow_move_constructible_v<__T>));
     // constexpr void clear() noexcept;
 
-    // meadow change: constrained, otherwise MSVC fails to compile explicit instantiations for element types without ==
-    // (it instantiates hidden friends eagerly).
+    // meadow change: the hidden friends (==, <=>, swap) are constrained, otherwise MSVC fails to compile explicit
+    // instantiations for element types that don't support them: it instantiates hidden friends eagerly.
     constexpr friend bool operator==(const inplace_vector& __x, const inplace_vector& __y)
         requires requires(const __T& __t) {
             { __t == __t } -> convertible_to<bool>;
@@ -486,9 +486,11 @@ public:
     }
     // constexpr friend auto /*synth-three-way-result<T>*/
     //  operator<=>(const inplace_vector& __x, const inplace_vector& __y);
+    // meadow change: constrained like the member swap, see operator== above.
     constexpr friend void swap(
       inplace_vector& __x, inplace_vector& __y
     ) noexcept(__N == 0 || (is_nothrow_swappable_v<__T> && is_nothrow_move_constructible_v<__T>))
+        requires(movable<__T>)
     {
         __x.swap(__y);
     }

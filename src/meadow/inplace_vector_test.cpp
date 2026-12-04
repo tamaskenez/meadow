@@ -1189,6 +1189,11 @@ constexpr bool lexicographic()
 static_assert(lexicographic());
 } // namespace comparison
 
+// The hidden friend swap exists only for movable element types (like the member swap).
+static_assert(std::is_swappable_v<vector<int, 3>>);
+static_assert(std::is_swappable_v<vector<std::unique_ptr<int>, 3>>);
+static_assert(!std::is_swappable_v<vector<const std::unique_ptr<int>, 3>>);
+
 TEST(inplace_vector, comparison)
 {
     EXPECT_TRUE(comparison::lexicographic());
