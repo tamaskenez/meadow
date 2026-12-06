@@ -100,17 +100,17 @@ depends on. Writing tests in this order means each test only relies on construct
 | 79 | `TRY_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | ✅ Done: `cppext.TRY_OR_RETURN_UNEXPECTED` |
 | 80 | `_MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED_CORE` | macro | `cppext.h` | — | ✅ Done (via 81) |
 | 81 | `TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | 58, 80 | ✅ Done: `cppext.TRY_ASSIGN_OR_RETURN_UNEXPECTED` |
-| 82 | `hash_value` | function template | `cppext.h` | — | — |
-| 83 | `hash_combine` | function template | `cppext.h` | 82 | — |
-| 84 | `hash_range(first, last)`, `hash_range(seed, first, last)` | function templates | `cppext.h` | 83 | — |
-| 85 | `std::hash<std::pair<A, B>>` | class template specialization | `cppext.h` | 82, 83 | — |
-| 86 | `remove_prefix`, `remove_postfix` | function templates | `cppext.h` | 73 | `cppext.remove_prefix`, `cppext.remove_postfix` |
-| 87 | `without_prefix`, `without_postfix` | function templates | `cppext.h` | 86 | — |
-| 88 | `vi_iota` | function template | `cppext.h` | 51, 70 | — |
-| 89 | `to_void_ptr` | function template | `cppext.h` | — | — |
-| 90 | `detail::signed_subtract_core` | function | `cppext.h` | — | (via 91) |
-| 91 | `signed_subtract` | function template | `cppext.h` | 70, 90 | `cppext.signed_subtract` |
-| 92 | `try_fopen` | function | `cppext.h` / `.cpp` | 52, 57 | — |
+| 82 | `hash_value` | function template | `cppext.h` | — | ✅ Done: `cppext.hash_value` |
+| 83 | `hash_combine` | function template | `cppext.h` | 82 | ✅ Done: `cppext.hash_combine` |
+| 84 | `hash_range(first, last)`, `hash_range(seed, first, last)` | function templates | `cppext.h` | 83 | ✅ Done: `cppext.hash_range` |
+| 85 | `std::hash<std::pair<A, B>>` | class template specialization | `cppext.h` | 82, 83 | ✅ Done: `cppext.hash_pair` |
+| 86 | `remove_prefix`, `remove_postfix` | function templates | `cppext.h` | 73 | ✅ Done: `cppext.remove_prefix`, `cppext.remove_postfix`, `cppext.remove_prefix_postfix_const_and_empty`, `cppext.remove_prefix_postfix_out_of_range_asserts` |
+| 87 | `without_prefix`, `without_postfix` | function templates | `cppext.h` | 86 | ✅ Done: `cppext.without_prefix_postfix`, `cppext.remove_prefix_postfix_out_of_range_asserts` |
+| 88 | `vi_iota` | function template | `cppext.h` | 51, 70 | ✅ Done: `cppext.vi_iota`, `cppext.vi_iota_out_of_range_asserts` |
+| 89 | `to_void_ptr` | function template | `cppext.h` | — | ✅ Done: `cppext.to_void_ptr` |
+| 90 | `detail::signed_subtract_core` | function | `cppext.h` | — | ✅ Done (via 91) |
+| 91 | `signed_subtract` | function template | `cppext.h` | 70, 90 | ✅ Done: `cppext.signed_subtract`, `cppext.signed_subtract_result_type_and_64_bit`, `cppext.signed_subtract_overflow_asserts` |
+| 92 | `try_fopen` | function | `cppext.h` / `.cpp` | 52, 57 | ✅ Done: `cppext.try_fopen` |
 
 ## Layer 2: small modules built on `cppext.h`
 

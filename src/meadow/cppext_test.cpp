@@ -2,6 +2,10 @@
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
+#include <cstdio>
+#include <list>
+
 TEST(cppext, ifloor)
 {
     static_assert(std::is_same_v<decltype(ifloor<uint16_t>(0.0)), uint16_t>);
@@ -788,4 +792,301 @@ TEST(cppext, TRY_ASSIGN_OR_RETURN_UNEXPECTED)
     ASSERT_FALSE(r.has_value());
     ASSERT_TRUE(r.error().message);
     EXPECT_EQ(*r.error().message, "move-only");
+}
+
+TEST(cppext, hash_value)
+{
+    EXPECT_EQ(hash_value(42), std::hash<int>{}(42));
+    EXPECT_EQ(hash_value(string("abc")), std::hash<string>{}("abc"));
+    // cv-qualified and reference arguments hash like the plain type.
+    const int ci = 42;
+    const int& rci = ci;
+    EXPECT_EQ(hash_value(ci), hash_value(42));
+    EXPECT_EQ(hash_value(rci), hash_value(42));
+    static_assert(std::is_same_v<decltype(hash_value(1)), size_t>);
+    // Pointers hash by address.
+    int x = 0;
+    EXPECT_EQ(hash_value(&x), std::hash<int*>{}(&x));
+    // Note: C arrays and string literals are not supported (`hash_value("abc")` doesn't compile).
+}
+
+TEST(cppext, hash_combine)
+{
+    // The boost::hash_combine formula.
+    constexpr size_t k = 0x9e3779b9;
+    size_t seed = 0;
+    hash_combine(seed, 1);
+    size_t expected = hash_value(1) + k;
+    EXPECT_EQ(seed, expected);
+    hash_combine(seed, string("two"));
+    expected ^= hash_value(string("two")) + k + (expected << 6) + (expected >> 2);
+    EXPECT_EQ(seed, expected);
+
+    // Order matters.
+    size_t s12 = 0;
+    hash_combine(s12, 1);
+    hash_combine(s12, 2);
+    size_t s21 = 0;
+    hash_combine(s21, 2);
+    hash_combine(s21, 1);
+    EXPECT_NE(s12, s21);
+
+    // Combining the same value again changes the seed.
+    size_t s11 = 0;
+    hash_combine(s11, 1);
+    const size_t s1 = s11;
+    hash_combine(s11, 1);
+    EXPECT_NE(s11, s1);
+}
+
+TEST(cppext, hash_range)
+{
+    const vector<int> xs = {3, 1, 4, 1, 5};
+    // Empty range.
+    EXPECT_EQ(hash_range(xs.begin(), xs.begin()), 0u);
+
+    // Same as combining the elements one by one, starting from 0.
+    size_t expected = 0;
+    for (int x : xs) {
+        hash_combine(expected, x);
+    }
+    EXPECT_EQ(hash_range(xs.begin(), xs.end()), expected);
+
+    // Depends only on the element values and order, not on the container.
+    const std::list<int> l(xs.begin(), xs.end());
+    EXPECT_EQ(hash_range(l.begin(), l.end()), expected);
+    const int arr[] = {3, 1, 4, 1, 5};
+    EXPECT_EQ(hash_range(std::begin(arr), std::end(arr)), expected);
+    EXPECT_NE(hash_range(xs.rbegin(), xs.rend()), expected);
+
+    // The seed overload continues from the given seed.
+    for (size_t mid = 0; mid <= xs.size(); ++mid) {
+        size_t seed = hash_range(xs.begin(), xs.begin() + iicast<ptrdiff_t>(mid));
+        hash_range(seed, xs.begin() + iicast<ptrdiff_t>(mid), xs.end());
+        EXPECT_EQ(seed, expected) << mid;
+    }
+    size_t seed = 123;
+    hash_range(seed, xs.begin(), xs.begin());
+    EXPECT_EQ(seed, 123u);
+
+    const vector<string> ss = {"a", "b"};
+    size_t expected_ss = 0;
+    hash_combine(expected_ss, string("a"));
+    hash_combine(expected_ss, string("b"));
+    EXPECT_EQ(hash_range(ss.begin(), ss.end()), expected_ss);
+}
+
+TEST(cppext, hash_pair)
+{
+    const pair<int, string> p(7, "seven");
+    size_t expected = hash_value(7);
+    hash_combine(expected, string("seven"));
+    EXPECT_EQ((std::hash<pair<int, string>>{}(p)), expected);
+    EXPECT_EQ(hash_value(p), expected);
+    static_assert(noexcept(std::hash<pair<int, int>>{}(pair<int, int>{})));
+
+    // Order of the members matters.
+    EXPECT_NE(hash_value(pair(1, 2)), hash_value(pair(2, 1)));
+
+    // Nested pairs and const members.
+    const pair<pair<int, int>, int> nested({1, 2}, 3);
+    size_t expected_nested = hash_value(pair(1, 2));
+    hash_combine(expected_nested, 3);
+    EXPECT_EQ(hash_value(nested), expected_nested);
+    EXPECT_EQ((std::hash<pair<const int, int>>{}({1, 2})), hash_value(pair(1, 2)));
+
+    // Usable as a key in unordered containers.
+    unordered_set<pair<int, string>> set;
+    set.insert({1, "a"});
+    set.insert({1, "b"});
+    set.insert({1, "a"});
+    EXPECT_EQ(set.size(), 2u);
+    EXPECT_TRUE(set.contains({1, "b"}));
+    EXPECT_FALSE(set.contains({2, "a"}));
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, remove_prefix_postfix_out_of_range_asserts)
+{
+    vector<int> xs = {1, 2, 3};
+    span<int> s(xs);
+    EXPECT_DEATH(remove_prefix(s, 4), "");
+    EXPECT_DEATH(remove_postfix(s, 4), "");
+    EXPECT_DEATH((void)without_prefix(s, 4), "");
+    EXPECT_DEATH((void)without_postfix(s, 4), "");
+}
+#endif
+
+TEST(cppext, remove_prefix_postfix_const_and_empty)
+{
+    const vector<int> xs = {12, 34, 54};
+    span<const int> s(xs);
+    remove_prefix(s, 1);
+    remove_postfix(s, 1);
+    ASSERT_EQ(s.size(), 1u);
+    EXPECT_EQ(s.data(), xs.data() + 1);
+
+    span<int> empty;
+    remove_prefix(empty, 0);
+    remove_postfix(empty, 0);
+    EXPECT_TRUE(empty.empty());
+}
+
+TEST(cppext, without_prefix_postfix)
+{
+    vector<int> xs = {12, 34, 54};
+    const span<int> s0(xs);
+    static_assert(std::is_same_v<decltype(without_prefix(s0, 0)), span<int>>);
+    static_assert(std::is_same_v<decltype(without_postfix(span<const int>(xs), 0)), span<const int>>);
+    for (size_t i = 0; i <= 3; ++i) {
+        expect_same_span(without_prefix(s0, i), s0.subspan(i));
+        expect_same_span(without_postfix(s0, i), s0.subspan(0, 3 - i));
+    }
+    // The argument is not modified.
+    span<int> s = s0;
+    auto t = without_prefix(s, 2);
+    EXPECT_EQ(s.size(), 3u);
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0], 54);
+    // Elements are shared with the original.
+    t[0] = 55;
+    EXPECT_EQ(xs[2], 55);
+
+    const span<const int> cs(xs);
+    EXPECT_TRUE(ra::equal(without_postfix(without_prefix(cs, 1), 1), vector<int>{34}));
+}
+
+TEST(cppext, vi_iota)
+{
+    // The element type is R, independent of the argument types.
+    static_assert(std::is_same_v<ra::range_value_t<decltype(vi_iota<int>(size_t{0}, size_t{3}))>, int>);
+    static_assert(std::is_same_v<ra::range_value_t<decltype(vi_iota<size_t>(0, 3))>, size_t>);
+    static_assert(std::is_same_v<ra::range_value_t<decltype(vi_iota<int64_t>(int8_t{0}, 3u))>, int64_t>);
+
+    EXPECT_TRUE(ra::equal(vi_iota<int>(size_t{0}, size_t{3}), vector<int>{0, 1, 2}));
+    EXPECT_TRUE(ra::equal(vi_iota<size_t>(1, 4), vector<size_t>{1, 2, 3}));
+    EXPECT_TRUE(ra::equal(vi_iota<int64_t>(int8_t{-2}, 2u), vector<int64_t>{-2, -1, 0, 1}));
+    EXPECT_TRUE(vi_iota<int>(5u, 5u).empty());
+    EXPECT_EQ(ra::size(vi_iota<int>(0, 10)), 10u);
+    // Last valid value of R.
+    EXPECT_TRUE(ra::equal(vi_iota<uint8_t>(253, 255), vector<uint8_t>{253, 254}));
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, vi_iota_out_of_range_asserts)
+{
+    EXPECT_DEATH((void)vi_iota<uint8_t>(0, 256), "");
+    EXPECT_DEATH((void)vi_iota<size_t>(-1, 3), "");
+    EXPECT_DEATH((void)vi_iota<int>(0u, std::numeric_limits<unsigned>::max()), "");
+}
+#endif
+
+TEST(cppext, to_void_ptr)
+{
+    int x = 0;
+    const int cx = 0;
+    static_assert(std::is_same_v<decltype(to_void_ptr(&x)), void*>);
+    static_assert(std::is_same_v<decltype(to_void_ptr(&cx)), const void*>);
+    EXPECT_EQ(to_void_ptr(&x), static_cast<void*>(&x));
+    EXPECT_EQ(to_void_ptr(&cx), static_cast<const void*>(&cx));
+
+    // Only the pointee's top-level const matters.
+    int* px = &x;
+    int* const cpx = &x;
+    static_assert(std::is_same_v<decltype(to_void_ptr(&px)), void*>);
+    static_assert(std::is_same_v<decltype(to_void_ptr(&cpx)), const void*>);
+    const int* pcx = &cx;
+    static_assert(std::is_same_v<decltype(to_void_ptr(pcx)), const void*>);
+
+    EXPECT_EQ(to_void_ptr(static_cast<int*>(nullptr)), nullptr);
+
+    // Intended use: formatting pointers, std::format only takes void* and const void*.
+    EXPECT_EQ(std::format("{}", to_void_ptr(&cx)), std::format("{}", static_cast<const void*>(&cx)));
+    // Note: volatile pointees are not supported (`to_void_ptr(volatile int*)` doesn't compile).
+}
+
+TEST(cppext, signed_subtract_result_type_and_64_bit)
+{
+    // 1 and 2 byte arguments give int (the int16_t/int32_t subtraction is promoted), 4 bytes int64_t.
+    static_assert(std::is_same_v<decltype(signed_subtract(uint8_t{0}, int8_t{0})), int>);
+    static_assert(std::is_same_v<decltype(signed_subtract(uint16_t{0}, int8_t{0})), int>);
+    static_assert(std::is_same_v<decltype(signed_subtract(uint32_t{0}, int16_t{0})), int64_t>);
+    static_assert(std::is_same_v<decltype(signed_subtract(int32_t{0}, uint32_t{0})), int64_t>);
+    static_assert(std::is_same_v<decltype(signed_subtract(uint64_t{0}, int8_t{0})), int64_t>);
+    static_assert(std::is_same_v<decltype(signed_subtract(int8_t{0}, int64_t{0})), int64_t>);
+
+    constexpr int64_t i64_min = std::numeric_limits<int64_t>::min();
+    constexpr int64_t i64_max = std::numeric_limits<int64_t>::max();
+    EXPECT_EQ(signed_subtract(i64_max, int64_t{0}), i64_max);
+    EXPECT_EQ(signed_subtract(int64_t{-1}, i64_max), i64_min);
+    EXPECT_EQ(signed_subtract(int64_t{0}, i64_min + 1), i64_max);
+    EXPECT_EQ(signed_subtract(i64_min, i64_min), 0);
+    EXPECT_EQ(signed_subtract(i64_max, i64_max), 0);
+    EXPECT_EQ(signed_subtract(int64_t{-1}, i64_min), i64_max);
+    EXPECT_EQ(signed_subtract(uint64_t{i64_max}, uint64_t{0}), i64_max);
+    EXPECT_EQ(signed_subtract(uint64_t{0}, uint64_t{i64_max}), -i64_max);
+
+    // 64-bit mixed with smaller types.
+    EXPECT_EQ(signed_subtract(int8_t{-128}, uint64_t{5}), -133);
+    EXPECT_EQ(signed_subtract(std::numeric_limits<uint32_t>::max(), int64_t{-1}), int64_t{0x1'0000'0000});
+    EXPECT_EQ(signed_subtract(uint64_t{1}, std::numeric_limits<int32_t>::min()), int64_t{0x8000'0001});
+    EXPECT_EQ(signed_subtract(size_t{2}, ptrdiff_t{5}), -3);
+}
+
+#if !defined(NDEBUG) && GTEST_HAS_DEATH_TEST
+TEST(cppext, signed_subtract_overflow_asserts)
+{
+    constexpr int64_t i64_min = std::numeric_limits<int64_t>::min();
+    constexpr int64_t i64_max = std::numeric_limits<int64_t>::max();
+    EXPECT_DEATH((void)signed_subtract(i64_min, int64_t{1}), "");
+    EXPECT_DEATH((void)signed_subtract(i64_max, int64_t{-1}), "");
+    EXPECT_DEATH((void)signed_subtract(int64_t{0}, i64_min), "");
+    EXPECT_DEATH((void)signed_subtract(int64_t{-2}, i64_max), "");
+    // uint64_t arguments above INT64_MAX are not representable.
+    EXPECT_DEATH((void)signed_subtract(std::numeric_limits<uint64_t>::max(), uint64_t{0}), "");
+    EXPECT_DEATH((void)signed_subtract(int8_t{0}, uint64_t{1} << 63), "");
+}
+#endif
+
+TEST(cppext, try_fopen)
+{
+    const string path = testing::TempDir() + "meadow_cppext_try_fopen_test.txt";
+    std::remove(path.c_str());
+
+    // Write, then read back.
+    {
+        auto f = try_fopen(path.c_str(), "wb");
+        ASSERT_TRUE(f.has_value()) << f.error();
+        ASSERT_NE(*f, nullptr);
+        EXPECT_GE(std::fputs("hello", *f), 0);
+        EXPECT_EQ(std::fclose(*f), 0);
+    }
+    {
+        auto f = try_fopen(path.c_str(), "rb");
+        ASSERT_TRUE(f.has_value()) << f.error();
+        char buf[16] = {};
+        EXPECT_EQ(std::fread(buf, 1, sizeof(buf), *f), 5u);
+        EXPECT_STREQ(buf, "hello");
+        EXPECT_EQ(std::fclose(*f), 0);
+    }
+    EXPECT_EQ(std::remove(path.c_str()), 0);
+
+    // Missing file, missing directory.
+    {
+        auto f = try_fopen(path.c_str(), "rb");
+        ASSERT_FALSE(f.has_value());
+        EXPECT_EQ(f.error(), ENOENT);
+    }
+    {
+        const string bad_dir_path = testing::TempDir() + "meadow_no_such_dir/x.txt";
+        auto f = try_fopen(bad_dir_path.c_str(), "wb");
+        ASSERT_FALSE(f.has_value());
+        EXPECT_EQ(f.error(), ENOENT);
+    }
+    // Opening a directory for writing fails (EISDIR on POSIX, EACCES on Windows).
+    {
+        auto f = try_fopen(testing::TempDir().c_str(), "wb");
+        ASSERT_FALSE(f.has_value());
+        EXPECT_NE(f.error(), 0);
+    }
 }
