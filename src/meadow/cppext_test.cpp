@@ -1000,8 +1000,9 @@ TEST(cppext, to_void_ptr)
 
     EXPECT_EQ(to_void_ptr(static_cast<int*>(nullptr)), nullptr);
 
-    // Intended use: formatting pointers, std::format only takes void* and const void*.
-    EXPECT_EQ(std::format("{}", to_void_ptr(&cx)), std::format("{}", static_cast<const void*>(&cx)));
+    // Intended use: formatting pointers, std::format and fmt::format only take void* and const void*.
+    // Note: `format`, not `std::format`, which is unavailable for older macOS deployment targets.
+    EXPECT_EQ(format("{}", to_void_ptr(&cx)), format("{}", static_cast<const void*>(&cx)));
     // Note: volatile pointees are not supported (`to_void_ptr(volatile int*)` doesn't compile).
 }
 
