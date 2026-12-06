@@ -95,11 +95,11 @@ depends on. Writing tests in this order means each test only relies on construct
 | 74 | `sucast` | function template | `cppext.h` | — | ✅ Done: `cppext.sucast`, `cppext.signedness_casts_out_of_range_assert` |
 | 75 | `scast` | function template | `cppext.h` | — | ✅ Done: `cppext.scast`, `cppext.signedness_casts_out_of_range_assert` |
 | 76 | `ucast` | function template | `cppext.h` | — | ✅ Done: `cppext.ucast`, `cppext.signedness_casts_out_of_range_assert` |
-| 77 | `TRY_OR_FAIL` (absl only; `void` specialization) | function template | `cppext.h` | 54, 57 | — |
-| 78 | `TRY_OR_RUNTIME_ERROR` (`void` specialization) | function template | `cppext.h` | 54, 57 | — |
-| 79 | `TRY_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | — |
-| 80 | `MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | (via 81) |
-| 81 | `TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | 58, 80 | — |
+| 77 | `TRY_OR_FAIL` (absl only; `void` specialization) | function template | `cppext.h` | 54, 57 | ✅ Done: `cppext.TRY_OR_FAIL`, `cppext.TRY_OR_FAIL_dies_with_error_message` (absl builds only) |
+| 78 | `TRY_OR_RUNTIME_ERROR` (`void` specialization) | function template | `cppext.h` | 54, 57 | ✅ Done: `cppext.TRY_OR_RUNTIME_ERROR` |
+| 79 | `TRY_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | — | ✅ Done: `cppext.TRY_OR_RETURN_UNEXPECTED` |
+| 80 | `_MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED_CORE` | macro | `cppext.h` | — | ✅ Done (via 81) |
+| 81 | `TRY_ASSIGN_OR_RETURN_UNEXPECTED` | macro | `cppext.h` | 58, 80 | ✅ Done: `cppext.TRY_ASSIGN_OR_RETURN_UNEXPECTED` |
 | 82 | `hash_value` | function template | `cppext.h` | — | — |
 | 83 | `hash_combine` | function template | `cppext.h` | 82 | — |
 | 84 | `hash_range(first, last)`, `hash_range(seed, first, last)` | function templates | `cppext.h` | 83 | — |

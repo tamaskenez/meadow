@@ -374,7 +374,7 @@ inline void TRY_OR_RUNTIME_ERROR(std::expected<void, std::string> X)
         }                                                                    \
     } while (0)
 
-#define MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED(LHS, EXPECTED, TMP_VAR)                                    \
+#define _MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED_CORE(LHS, EXPECTED, TMP_VAR)                              \
     auto&& TMP_VAR = (EXPECTED);                                                                          \
     static_assert(                                                                                        \
       std::is_rvalue_reference_v<decltype(TMP_VAR)>, "EXPECTED should be a prvalue, like a function call" \
@@ -389,7 +389,7 @@ inline void TRY_OR_RUNTIME_ERROR(std::expected<void, std::string> X)
 // LHS can be an lvalue or the left-hand side of an assignment expression (e.g. auto var, auto&& var, const auto& var,
 // ...) Note: don't use this macro as a single statement: WRONG: `if (cond) TRY_ASSIGN_OR_RETURN_UNEXPECTED_ERROR(...);`
 #define TRY_ASSIGN_OR_RETURN_UNEXPECTED(LHS, EXPECTED) \
-    MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED(LHS, EXPECTED, MEADOW_PP_CAT(__tmp_var__, __COUNTER__))
+    _MEADOW_TRY_ASSIGN_OR_RETURN_UNEXPECTED_CORE(LHS, EXPECTED, MEADOW_PP_CAT(__tmp_var__, __COUNTER__))
 
 // Hash
 

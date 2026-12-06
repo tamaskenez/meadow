@@ -552,3 +552,240 @@ TEST(cppext, enumerate_sized_common)
     })
     );
 }
+
+namespace
+{
+std::expected<int, string> parse_positive(int x)
+{
+    if (x > 0) {
+        return x;
+    }
+    return std::unexpected("not positive: " + std::to_string(x));
+}
+
+std::expected<void, string> check_positive(int x)
+{
+    if (x > 0) {
+        return {};
+    }
+    return std::unexpected("not positive: " + std::to_string(x));
+}
+
+std::expected<std::unique_ptr<int>, string> make_ptr(int x)
+{
+    if (x > 0) {
+        return std::make_unique<int>(x);
+    }
+    return std::unexpected("no ptr");
+}
+
+// Move-only error type.
+struct MoveOnlyError {
+    std::unique_ptr<string> message;
+};
+
+std::expected<int, MoveOnlyError> move_only_error(int x)
+{
+    if (x > 0) {
+        return x;
+    }
+    return std::unexpected(MoveOnlyError{std::make_unique<string>("move-only")});
+}
+} // namespace
+
+TEST(cppext, TRY_OR_RUNTIME_ERROR)
+{
+    static_assert(std::is_same_v<decltype(TRY_OR_RUNTIME_ERROR(parse_positive(1))), int>);
+    static_assert(std::is_same_v<decltype(TRY_OR_RUNTIME_ERROR(check_positive(1))), void>);
+
+    EXPECT_EQ(TRY_OR_RUNTIME_ERROR(parse_positive(3)), 3);
+    // Move-only value.
+    const std::unique_ptr<int> p = TRY_OR_RUNTIME_ERROR(make_ptr(4));
+    ASSERT_TRUE(p);
+    EXPECT_EQ(*p, 4);
+    // Lvalue argument is copied.
+    const std::expected<int, string> e = 5;
+    EXPECT_EQ(TRY_OR_RUNTIME_ERROR(e), 5);
+    EXPECT_TRUE(e.has_value());
+
+    // The exception carries the error message.
+    try {
+        (void)TRY_OR_RUNTIME_ERROR(parse_positive(-1));
+        ADD_FAILURE() << "no exception";
+    } catch (const std::runtime_error& ex) {
+        EXPECT_STREQ(ex.what(), "not positive: -1");
+    }
+    EXPECT_THROW((void)TRY_OR_RUNTIME_ERROR(make_ptr(0)), std::runtime_error);
+
+    // void specialization.
+    EXPECT_NO_THROW(TRY_OR_RUNTIME_ERROR(check_positive(1)));
+    try {
+        TRY_OR_RUNTIME_ERROR(check_positive(0));
+        ADD_FAILURE() << "no exception";
+    } catch (const std::runtime_error& ex) {
+        EXPECT_STREQ(ex.what(), "not positive: 0");
+    }
+}
+
+#if MEADOW_HAS_ABSL == 1
+TEST(cppext, TRY_OR_FAIL)
+{
+    static_assert(std::is_same_v<decltype(TRY_OR_FAIL(parse_positive(1))), int>);
+    static_assert(std::is_same_v<decltype(TRY_OR_FAIL(check_positive(1))), void>);
+
+    EXPECT_EQ(TRY_OR_FAIL(parse_positive(3)), 3);
+    const std::unique_ptr<int> p = TRY_OR_FAIL(make_ptr(4));
+    ASSERT_TRUE(p);
+    EXPECT_EQ(*p, 4);
+    TRY_OR_FAIL(check_positive(1));
+}
+
+  #if GTEST_HAS_DEATH_TEST
+TEST(cppext, TRY_OR_FAIL_dies_with_error_message)
+{
+    // LOG(FATAL) aborts in release builds too.
+    EXPECT_DEATH((void)TRY_OR_FAIL(parse_positive(-1)), "not positive: -1");
+    EXPECT_DEATH((void)TRY_OR_FAIL(make_ptr(0)), "no ptr");
+    EXPECT_DEATH(TRY_OR_FAIL(check_positive(-2)), "not positive: -2");
+}
+  #endif
+#endif
+
+namespace
+{
+// Returns the sum of a and b, the failing check's error otherwise. `steps` counts the statements reached.
+std::expected<int, string> try_or_return_unexpected(int a, int b, int& steps)
+{
+    TRY_OR_RETURN_UNEXPECTED(check_positive(a));
+    ++steps;
+    TRY_OR_RETURN_UNEXPECTED(parse_positive(b)); // The value is discarded.
+    ++steps;
+    return a + b;
+}
+
+// Can be used as a single statement.
+std::expected<string, string> try_or_return_unexpected_single_statement(bool check, int x)
+{
+    if (check)
+        TRY_OR_RETURN_UNEXPECTED(check_positive(x));
+    else
+        return "unchecked";
+    return "checked";
+}
+
+// The error is moved into the result, which may have a different value type and a convertible error type.
+std::expected<string, string> try_or_return_unexpected_convert(int x)
+{
+    TRY_OR_RETURN_UNEXPECTED((x > 0 ? std::expected<double, const char*>(1.0) : std::unexpected("converted")));
+    return "ok";
+}
+
+std::expected<void, MoveOnlyError> try_or_return_unexpected_move_only(int x)
+{
+    TRY_OR_RETURN_UNEXPECTED(move_only_error(x));
+    return {};
+}
+} // namespace
+
+TEST(cppext, TRY_OR_RETURN_UNEXPECTED)
+{
+    int steps = 0;
+    EXPECT_EQ(try_or_return_unexpected(1, 2, steps), 3);
+    EXPECT_EQ(steps, 2);
+
+    steps = 0;
+    EXPECT_EQ(try_or_return_unexpected(-1, 2, steps), std::unexpected("not positive: -1"));
+    EXPECT_EQ(steps, 0);
+
+    steps = 0;
+    EXPECT_EQ(try_or_return_unexpected(1, -2, steps), std::unexpected("not positive: -2"));
+    EXPECT_EQ(steps, 1);
+
+    EXPECT_EQ(try_or_return_unexpected_single_statement(true, 1), "checked");
+    EXPECT_EQ(try_or_return_unexpected_single_statement(true, 0), std::unexpected("not positive: 0"));
+    EXPECT_EQ(try_or_return_unexpected_single_statement(false, 0), "unchecked");
+
+    EXPECT_EQ(try_or_return_unexpected_convert(1), "ok");
+    EXPECT_EQ(try_or_return_unexpected_convert(0), std::unexpected("converted"));
+
+    EXPECT_TRUE(try_or_return_unexpected_move_only(1).has_value());
+    auto r = try_or_return_unexpected_move_only(0);
+    ASSERT_FALSE(r.has_value());
+    ASSERT_TRUE(r.error().message);
+    EXPECT_EQ(*r.error().message, "move-only");
+}
+
+namespace
+{
+// Each kind of LHS, several uses in one scope.
+std::expected<int, string> try_assign(int a, int b, int c, int& steps)
+{
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(auto x, parse_positive(a));
+    static_assert(std::is_same_v<decltype(x), int>);
+    ++steps;
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(auto&& y, parse_positive(b));
+    static_assert(std::is_same_v<decltype(y), int&&>);
+    ++steps;
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(const auto& z, parse_positive(c));
+    static_assert(std::is_same_v<decltype(z), const int&>);
+    ++steps;
+    int w = 0;
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(w, parse_positive(a + b + c)); // Existing variable.
+    ++steps;
+    return x * 1000 + y * 100 + z * 10 + w;
+}
+
+std::expected<int, string> try_assign_move_only(int x)
+{
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(std::unique_ptr<int> p, make_ptr(x));
+    std::unique_ptr<int> q;
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(q, make_ptr(x + 1));
+    return *p + *q;
+}
+
+// The result's value type is unrelated to the tried one's, the error type is converted.
+std::expected<string, string> try_assign_convert(int x)
+{
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(
+      const double d, (x > 0 ? std::expected<double, const char*>(0.5) : std::unexpected("converted"))
+    );
+    return std::to_string(d);
+}
+
+std::expected<int, MoveOnlyError> try_assign_move_only_error(int x)
+{
+    TRY_ASSIGN_OR_RETURN_UNEXPECTED(int y, move_only_error(x));
+    return y + 1;
+}
+} // namespace
+
+TEST(cppext, TRY_ASSIGN_OR_RETURN_UNEXPECTED)
+{
+    int steps = 0;
+    EXPECT_EQ(try_assign(1, 2, 3, steps), 1236);
+    EXPECT_EQ(steps, 4);
+
+    // Returns at the first error, the later expressions are not evaluated.
+    steps = 0;
+    EXPECT_EQ(try_assign(-1, 2, 3, steps), std::unexpected("not positive: -1"));
+    EXPECT_EQ(steps, 0);
+    steps = 0;
+    EXPECT_EQ(try_assign(1, -2, 3, steps), std::unexpected("not positive: -2"));
+    EXPECT_EQ(steps, 1);
+    steps = 0;
+    EXPECT_EQ(try_assign(1, 2, -3, steps), std::unexpected("not positive: -3"));
+    EXPECT_EQ(steps, 2);
+
+    EXPECT_EQ(try_assign_move_only(1), 3);
+    EXPECT_EQ(try_assign_move_only(0), std::unexpected("no ptr"));
+    EXPECT_EQ(try_assign_move_only(-1), std::unexpected("no ptr")); // First succeeds, second fails.
+
+    EXPECT_EQ(try_assign_convert(1), std::to_string(0.5));
+    EXPECT_EQ(try_assign_convert(0), std::unexpected("converted"));
+
+    EXPECT_EQ(try_assign_move_only_error(1), 2);
+    auto r = try_assign_move_only_error(0);
+    ASSERT_FALSE(r.has_value());
+    ASSERT_TRUE(r.error().message);
+    EXPECT_EQ(*r.error().message, "move-only");
+}
