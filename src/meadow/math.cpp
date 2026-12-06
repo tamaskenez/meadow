@@ -67,7 +67,7 @@ double RunningStat::stddev(VarianceNorm norm) const
     return sqrt(var(norm));
 }
 
-std::pair<double, double> extremumOfParabola(double ym1, double y0, double yp1)
+std::pair<double, double> extremum_of_parabola(double ym1, double y0, double yp1)
 {
     const double a = (ym1 + yp1) / 2 - y0;
     const double b = (yp1 - ym1) / 2;

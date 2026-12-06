@@ -118,37 +118,37 @@ depends on. Writing tests in this order means each test only relies on construct
 |---|-----------|------|-------|------------|----------------|
 | 93 | `IfMissing` | enum | `file.h` | — | — |
 | 94 | `read_file_to_string` | function | `file.h` / `.cpp` | 51, 52, 57, 70, 93 | — |
-| 95 | `write_string_to_file` | function | `file.h` / `.cpp` | 51, 52, 57, 70 | — |
-| 96 | `try_temp_directory_path` | function | `filesystem.h` / `.cpp` | 51, 57 | — |
-| 97 | `enum_cast_from_any_int` (magic_enum only) | function template | `enum.h` | — | — |
-| 98 | `enum_cast_from_round_float` (magic_enum only) | function template | `enum.h` | 69 | — |
-| 99 | `Flags<E>` (`operator&`, `operator|`, `any`, `all`) (magic_enum only) | class template | `enum.h` | — | `enum.T1` |
-| 100 | `operator|(E, E)` → `Flags<E>` | function template | `enum.h` | 99 | `enum.T1` |
-| 101 | `square` | function template | `math.h` | — | — |
-| 102 | `extremumOfParabola(ym1, y0, yp1)` | function | `math.h` / `.cpp` | — | `math.extremumOfParabola` |
-| 103 | `is_even`, `is_odd` | function templates | `math.h` | — | `math.is_even`, `math.is_odd` |
-| 104 | `sgn` (floating, signed, unsigned overloads) | function templates | `math.h` | — | `math.sgn_floating`, `math.sgn_signed_integral`, `math.sgn_unsigned_integral` |
-| 105 | `modulo` (floating, integral overloads) | function templates | `math.h` | — | `math.modulo_floating_point`, `math.module_integral` |
-| 106 | `detail::integrals_of_same_signedness` | concept | `math.h` | — | `math.integer_division_signedness_and_types` |
-| 107 | `detail::sign_of_twice_abs_remainder_minus_abs_divisor` | function template | `math.h` | — | (via 109) |
-| 108 | `detail::HalfRounding` | enum | `math.h` | — | (via 109) |
-| 109 | `detail::divide_and_round_to_nearest` | function template | `math.h` | 107, 108 | (via 111, 112) |
-| 110 | `divide_and_floor` | function template | `math.h` | 106 | `math.divide_and_floor`, `math.integer_division_*` |
-| 111 | `divide_and_round_upwards` | function template | `math.h` | 106, 109 | `math.divide_and_round_upwards`, `math.integer_division_*` |
-| 112 | `divide_and_round_away` | function template | `math.h` | 106, 109 | `math.divide_and_round_away`, `math.integer_division_*` |
-| 113 | `in_cc_range` | function template | `math.h` | — | — |
-| 114 | `in_co_range` | function template | `math.h` | 52 | — |
-| 115 | `in_oo_range` | function template | `math.h` | — | — |
-| 116 | `minus_round` | function template | `math.h` | 52 | — |
-| 117 | `equal_epsilon(x, y, eps)` | function template | `math.h` | 113 | — |
-| 118 | `equal_epsilon(span, span, eps)` | function template | `math.h` | 117 | — |
-| 119 | `round_to_digits` | function template | `math.h` | 52, 71 | — |
-| 120 | `regspace` (floating overload) | function template | `math.h` | 67, 72 | `math.regspace` |
-| 121 | `regspace` (integral overload) | function template | `math.h` | 70 | `math.regspace` |
-| 122 | `floor_frac` | function template | `math.h` | 52 | `math.floor_frac` |
-| 123 | `ifloor_frac` | function template | `math.h` | 10, 52 | `math.ifloor_frac` |
-| 124 | `VarianceNorm` | enum | `math.h` | — | (via 125) |
-| 125 | `RunningStat` (`operator()`, `reset`, `count`, `mean`, `min`, `max`, `range`, `var`, `stddev`) | class | `math.h` / `.cpp` | 57, 72, 124 | `math.RunningStat_*` (6 tests) |
+| 95 | `write_string_to_file` | function | `file.h` / `.cpp` | 51, 52, 57, 70 | ✅ Done: `file.write_string_to_file_and_read_back`, `file.write_string_to_file_errors` |
+| 96 | `try_temp_directory_path` | function | `filesystem.h` / `.cpp` | 51, 57 | ✅ Done: `filesystem.try_temp_directory_path`, `filesystem.try_temp_directory_path_error` (POSIX only) |
+| 97 | `enum_cast_from_any_int` (magic_enum only) | function template | `enum.h` | — | ✅ Done: `enum.enum_cast_from_any_int` |
+| 98 | `enum_cast_from_round_float` (magic_enum only) | function template | `enum.h` | 69 | ✅ Done: `enum.enum_cast_from_round_float` |
+| 99 | `Flags<E>` (`operator&`, `operator|`, `any`, `all`) (magic_enum only) | class template | `enum.h` | — | ✅ Done: `enum.T1`, `enum.Flags`, `enum.Flags_constexpr` |
+| 100 | `operator|(E, E)` → `Flags<E>` | function template | `enum.h` | 99 | ✅ Done: `enum.T1`, `enum.Flags`, `enum.Flags_constexpr` |
+| 101 | `square` | function template | `math.h` | — | ✅ Done: `math.square` |
+| 102 | `extremum_of_parabola(ym1, y0, yp1)` | function | `math.h` / `.cpp` | — | ✅ Done: `math.extremum_of_parabola`, `math.extremum_of_parabola_more` |
+| 103 | `is_even`, `is_odd` | function templates | `math.h` | — | ✅ Done: `math.is_even`, `math.is_odd`, `math.is_even_is_odd_types_and_limits` |
+| 104 | `sgn` (floating, signed, unsigned overloads) | function templates | `math.h` | — | ✅ Done: `math.sgn_floating`, `math.sgn_signed_integral`, `math.sgn_unsigned_integral`, `math.sgn_more` |
+| 105 | `modulo` (floating, integral overloads) | function templates | `math.h` | — | ✅ Done: `math.modulo_floating_point`, `math.module_integral`, `math.modulo_integral_types_and_limits`, `math.modulo_floating_point_more`, `math.modulo_non_positive_divisor_asserts` (fixed: integral overload overflowed in `x % y + y` and accepted mixed signedness) |
+| 106 | `detail::integrals_of_same_signedness` | concept | `math.h` | — | ✅ Done: `math.integer_division_signedness_and_types`, `math.modulo_integral_types_and_limits` |
+| 107 | `detail::sign_of_twice_abs_remainder_minus_abs_divisor` | function template | `math.h` | — | ✅ Done (via 109) |
+| 108 | `detail::HalfRounding` | enum | `math.h` | — | ✅ Done (via 109) |
+| 109 | `detail::divide_and_round_to_nearest` | function template | `math.h` | 107, 108 | ✅ Done (via 111, 112) |
+| 110 | `divide_and_floor` | function template | `math.h` | 106 | ✅ Done: `math.divide_and_floor`, `math.integer_division_*` |
+| 111 | `divide_and_round_upwards` | function template | `math.h` | 106, 109 | ✅ Done: `math.divide_and_round_upwards`, `math.integer_division_*` |
+| 112 | `divide_and_round_away` | function template | `math.h` | 106, 109 | ✅ Done: `math.divide_and_round_away`, `math.integer_division_*` |
+| 113 | `in_cc_range` | function template | `math.h` | — | ✅ Done: `math.in_cc_co_oo_range`, `math.in_range_mixed_signedness`, `math.in_range_invalid_range_asserts` (fixed: mixed-signedness integers compared by value via `detail::range_less[_equal]`) |
+| 114 | `in_co_range` | function template | `math.h` | 52 | ✅ Done: `math.in_cc_co_oo_range`, `math.in_range_mixed_signedness`, `math.in_range_invalid_range_asserts` |
+| 115 | `in_oo_range` | function template | `math.h` | — | ✅ Done: `math.in_cc_co_oo_range`, `math.in_range_mixed_signedness`, `math.in_range_invalid_range_asserts` |
+| 116 | `minus_round` | function template | `math.h` | 52 | ✅ Done: `math.minus_round` |
+| 117 | `equal_epsilon(x, y, eps)` | function template | `math.h` | 113 | ✅ Done: `math.equal_epsilon`, `math.equal_epsilon_negative_epsilon_asserts` |
+| 118 | `equal_epsilon(span, span, eps)` | function template | `math.h` | 117 | ✅ Done: `math.equal_epsilon_span` |
+| 119 | `round_to_digits` | function template | `math.h` | 52, 71 | ✅ Done: `math.round_to_digits` |
+| 120 | `regspace` (floating overload) | function template | `math.h` | 67, 72 | ✅ Done: `math.regspace`, `math.regspace_end_with_rounding_error`, `math.regspace_invalid_asserts` (fixed: end dropped when `(end - begin) / step` rounded below an integer, now MATLAB's colon rule via `detail::regspace_num_steps`) |
+| 121 | `regspace` (integral overload) | function template | `math.h` | 70 | ✅ Done: `math.regspace`, `math.regspace_integral_types`, `math.regspace_invalid_asserts` |
+| 122 | `floor_frac` | function template | `math.h` | 52 | ✅ Done: `math.floor_frac`, `math.floor_frac_more` |
+| 123 | `ifloor_frac` | function template | `math.h` | 10, 52 | ✅ Done: `math.ifloor_frac`, `math.ifloor_frac_more`, `math.ifloor_frac_out_of_range_asserts` |
+| 124 | `VarianceNorm` | enum | `math.h` | — | ✅ Done (via 125) |
+| 125 | `RunningStat` (`operator()`, `reset`, `count`, `mean`, `min`, `max`, `range`, `var`, `stddev`) | class | `math.h` / `.cpp` | 57, 72, 124 | ✅ Done: `math.RunningStat_*` (8 tests) |
 
 ## Layer 3: `matlab`, statistics, signal, finance
 

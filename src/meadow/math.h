@@ -6,20 +6,30 @@
 #include <cassert>
 #include <cmath>
 #include <concepts>
+#include <limits>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 template<class T>
-constexpr T square(T x)
+constexpr auto square(T x)
 {
     return x * x;
 }
 
-// Fit a parabola through (-1, ym1), (0, y0), (1, yp1) and return the point where the derivative is zero.
-// Precond: (ym1 + yp1) / 2 - y0 != 0
-std::pair<double, double> extremumOfParabola(double ym1, double y0, double yp1);
+// Fit a parabola (a * x^2 + b * x + c)
+// through (-1, ym1), (0, y0), (1, yp1) and return the point where the derivative is zero.
+//
+// Precond: (ym1 + yp1) / 2 - y0 != 0 which means a != 0
+//
+// The function returns {x, f(x)} where df/dx = 0.
+//
+// For tiny `a` the solution will be unreliable, with a = 0 it will divide by zero and result will be {NAN, NAN} or
+// {±INF, NAN}
+
+std::pair<double, double> extremum_of_parabola(double ym1, double y0, double yp1);
 
 #if MEADOW_HAS_EIGEN == 1
 // Fit a parabola through xs, ys and return the point where the derivative is zero.
@@ -77,15 +87,6 @@ T modulo(T x, T y)
     return std::fmod(std::fmod(x, y) + y, y);
 }
 
-// Negative x will be correctly handled, resulting in "modulo" not remainder. Undefined behavior if y <= 0.
-template<class X, class Y>
-    requires std::integral<X> && std::integral<Y>
-auto modulo(X x, Y y)
-{
-    assert(y > 0);
-    return (x % y + y) % y;
-}
-
 namespace detail
 {
 // Mixed signedness is rejected because the usual arithmetic conversions would silently turn a negative operand into a
@@ -93,6 +94,27 @@ namespace detail
 template<class X, class Y>
 concept integrals_of_same_signedness =
   std::integral<X> && std::integral<Y> && (std::is_signed_v<X> == std::is_signed_v<Y>);
+} // namespace detail
+
+// Negative x will be correctly handled, resulting in "modulo" not remainder, in [0, y). Undefined behavior if y <= 0.
+// The operands must have the same signedness.
+template<class X, class Y>
+    requires detail::integrals_of_same_signedness<X, Y>
+constexpr auto modulo(X x, Y y) -> decltype(x % y)
+{
+    using T = decltype(x % y);
+    assert(y > 0);
+    const T r = T(x) % T(y);
+    if constexpr (std::is_signed_v<T>) {
+        if (r < 0) {
+            return T(r + T(y)); // Can't overflow: r is in (-y, 0).
+        }
+    }
+    return r;
+}
+
+namespace detail
+{
 
 // Returns the sign (-1, 0, 1) of 2 * |r| - |y| without overflow. Precond: |r| < |y|.
 template<std::integral T>
@@ -179,35 +201,66 @@ constexpr auto divide_and_round_away(X x, Y y) -> decltype(x / y)
     return detail::divide_and_round_to_nearest<detail::HalfRounding::away_from_zero>(T(x), T(y));
 }
 
+namespace detail
+{
+// The integer types std::cmp_less accepts: not bool and not the character types.
+template<class T>
+concept cmp_integer =
+  std::integral<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char> && !std::is_same_v<T, wchar_t>
+  && !std::is_same_v<T, char8_t> && !std::is_same_v<T, char16_t> && !std::is_same_v<T, char32_t>;
+
+// a <= b and a < b, using std::cmp_less_equal and std::cmp_less for integers, so that mixed signedness compares the
+// values.
+template<class A, class B>
+constexpr bool range_less_equal(const A& a, const B& b)
+{
+    if constexpr (cmp_integer<A> && cmp_integer<B>) {
+        return std::cmp_less_equal(a, b);
+    } else {
+        return a <= b;
+    }
+}
+
+template<class A, class B>
+constexpr bool range_less(const A& a, const B& b)
+{
+    if constexpr (cmp_integer<A> && cmp_integer<B>) {
+        return std::cmp_less(a, b);
+    } else {
+        return a < b;
+    }
+}
+} // namespace detail
+
+// lo <= x <= hi. Precond: lo <= hi. Integers of any signedness can be mixed.
 template<class X, class L, class H>
 constexpr bool in_cc_range(const X& x, const L& lo, const H& hi)
 {
     if consteval {
-        if (!(lo <= hi)) {
+        if (!detail::range_less_equal(lo, hi)) {
             throw std::invalid_argument("Invalid range: lo must be less than or equal to hi");
         }
     } else {
-        assert(lo <= hi);
+        assert(detail::range_less_equal(lo, hi));
     }
-    return lo <= x && x <= hi;
+    return detail::range_less_equal(lo, x) && detail::range_less_equal(x, hi);
 }
 
+// lo <= x < hi. Precond: lo <= hi. Integers of any signedness can be mixed.
 template<class X, class L, class H>
-bool in_co_range(const X& x, const L& lo, const H& hi)
+constexpr bool in_co_range(const X& x, const L& lo, const H& hi)
 {
-    if constexpr (std::is_integral_v<L> && std::is_integral_v<H>) {
-        assert(cmp_less_equal(lo, hi));
-    } else {
-        assert(lo <= hi);
-    }
-    return lo <= x && x < hi;
+    assert(detail::range_less_equal(lo, hi));
+    return detail::range_less_equal(lo, x) && detail::range_less(x, hi);
 }
 
+// lo < x < hi. Precond: lo <= hi (lo == hi is allowed but the result is always false). Integers of any signedness can
+// be mixed.
 template<class X, class L, class H>
-bool in_oo_range(const X& x, const L& lo, const H& hi)
+constexpr bool in_oo_range(const X& x, const L& lo, const H& hi)
 {
-    assert(lo <= hi); // Note: lo == hi is allowed but result is always false.
-    return lo < x && x < hi;
+    assert(detail::range_less_equal(lo, hi));
+    return detail::range_less(lo, x) && detail::range_less(x, hi);
 }
 
 template<class T>
@@ -249,6 +302,26 @@ F round_to_digits(F x, int num_digits)
     return ffcast<F>(round(x * unit) / unit);
 }
 
+namespace detail
+{
+// The number of steps from begin to end, like in MATLAB's colon operator: (end - begin) / step is rounded to nearest,
+// and decremented if the last element would overshoot `end` by more than a tolerance. So regspace(0.0, 0.1, 0.3)
+// contains 0.3 although 0.3 / 0.1 < 3. Precond: step != 0, step points from begin towards end.
+template<class T>
+    requires std::floating_point<T>
+size_t regspace_num_steps(T begin, T step, T end)
+{
+    const T tol = T(2) * std::numeric_limits<T>::epsilon() * std::max(std::abs(begin), std::abs(end));
+    auto n = iround<size_t>((end - begin) / step);
+    const T overshoot = (begin + ifcast<T>(n) * step - end) * (step < T(0) ? T(-1) : T(1));
+    if (n > 0 && overshoot > tol) {
+        --n;
+    }
+    return n;
+}
+} // namespace detail
+
+// Like MATLAB's begin:step:end, the elements are begin + i * step, clamped to end.
 template<class T>
     requires std::floating_point<T>
 std::vector<T> regspace(T begin, T step, T end)
@@ -258,7 +331,7 @@ std::vector<T> regspace(T begin, T step, T end)
         if (begin < end) {
             assert(false);
         } else {
-            auto n = ifloor<size_t>((end - begin) / step) + 1;
+            auto n = detail::regspace_num_steps(begin, step, end) + 1;
             result.reserve(n);
             for (size_t i = 0; i < n; ++i) {
                 result.push_back(std::max(end, begin + ifcast<T>(i) * step));
@@ -268,7 +341,7 @@ std::vector<T> regspace(T begin, T step, T end)
         if (begin > end) {
             assert(false);
         } else {
-            auto n = ifloor<size_t>((end - begin) / step) + 1;
+            auto n = detail::regspace_num_steps(begin, step, end) + 1;
             result.reserve(n);
             for (size_t i = 0; i < n; ++i) {
                 result.push_back(std::min(end, begin + ifcast<T>(i) * step));
