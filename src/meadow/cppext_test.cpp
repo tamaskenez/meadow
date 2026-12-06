@@ -274,6 +274,42 @@ TEST(cppext, signedness_casts_out_of_range_assert)
 }
 #endif
 
+TEST(cppext, div_dbl)
+{
+    static_assert(std::is_same_v<decltype(div_dbl(1, 2)), double>);
+    static_assert(std::is_same_v<decltype(div_dbl(1.0f, 2.0f)), double>);
+
+    // No integer division.
+    EXPECT_EQ(div_dbl(1, 2), 0.5);
+    EXPECT_EQ(div_dbl(7, 2), 3.5);
+    EXPECT_EQ(div_dbl(-7, 2), -3.5);
+    EXPECT_EQ(div_dbl(6, 3), 2.0);
+    EXPECT_EQ(div_dbl(0, 5), 0.0);
+
+    // Mixed types.
+    EXPECT_EQ(div_dbl(size_t{3}, 4), 0.75);
+    EXPECT_EQ(div_dbl(int8_t{-1}, uint8_t{4}), -0.25);
+    EXPECT_EQ(div_dbl(1, 4.0f), 0.25);
+    EXPECT_EQ(div_dbl(1.5, 3), 0.5);
+
+    // Unsigned operands are not wrapped or mixed with signed arithmetic.
+    EXPECT_EQ(div_dbl(-6, 3u), -2.0);
+    EXPECT_EQ(div_dbl(3u, -6), -0.5);
+
+    // Division is done in double precision, even for float operands.
+    EXPECT_EQ(div_dbl(1.0f, 3), 1.0 / 3.0);
+    EXPECT_EQ(div_dbl(1, 3), 1.0 / 3.0);
+
+    // Large 64-bit values.
+    EXPECT_EQ(div_dbl(int64_t{1} << 52, int64_t{1} << 51), 2.0);
+    EXPECT_EQ(div_dbl(std::numeric_limits<uint64_t>::max(), 2.0), 0x1p63);
+
+    // Division by zero follows IEEE semantics.
+    EXPECT_EQ(div_dbl(1, 0), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(div_dbl(-1, 0), -std::numeric_limits<double>::infinity());
+    EXPECT_TRUE(std::isnan(div_dbl(0, 0)));
+}
+
 TEST(cppext, HOLDS)
 {
     std::variant<int, string> v = 3;
