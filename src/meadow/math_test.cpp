@@ -59,6 +59,31 @@ TEST(math, extremumOfParabola2)
 }
 #endif
 
+#if MEADOW_HAS_EIGEN == 1
+TEST(math, extremumOfParabola_float_instantiations)
+{
+    // f(x) = -2 (x - 1.5)^2 + 4
+    const vector<int> xi = {0, 1, 3};
+    const vector<float> xf = {0, 1, 3};
+    const vector<float> yf = {-0.5f, 3.5f, -0.5f};
+    const auto ri = extremumOfParabola<float, int, float>(span<const int>(xi), span<const float>(yf));
+    EXPECT_FLOAT_EQ(ri.first, 1.5f);
+    EXPECT_FLOAT_EQ(ri.second, 4.0f);
+    const auto rf = extremumOfParabola<float, float, float>(span<const float>(xf), span<const float>(yf));
+    EXPECT_FLOAT_EQ(rf.first, 1.5f);
+    EXPECT_FLOAT_EQ(rf.second, 4.0f);
+    // More than 3 points (least squares), exact data.
+    const vector<int> xi5 = {-1, 0, 1, 2, 3};
+    vector<float> yf5;
+    for (int x : xi5) {
+        yf5.push_back(-2 * square(float(x) - 1.5f) + 4);
+    }
+    const auto r5 = extremumOfParabola<float, int, float>(span<const int>(xi5), span<const float>(yf5));
+    EXPECT_NEAR(r5.first, 1.5f, 1e-5);
+    EXPECT_NEAR(r5.second, 4.0f, 1e-5);
+}
+#endif
+
 TEST(math, is_even)
 {
     EXPECT_FALSE(is_even(-3));

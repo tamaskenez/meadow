@@ -154,63 +154,63 @@ depends on. Writing tests in this order means each test only relies on construct
 
 | # | Construct | Kind | Where | Depends on | Existing tests |
 |---|-----------|------|-------|------------|----------------|
-| 126 | `MatrixReader<T>` | struct template | `matlab.h` | 54 | — |
-| 127 | `matlab::rad2deg`, `matlab::deg2rad` | function templates | `matlab.h` | 51 | `matlab.rad2deg`, `matlab.deg2rad` |
-| 128 | `matlab::detail::save_ascii_core` | function | `matlab.h` / `.cpp` | 20, 52, 62, 92 | (via 129) |
-| 129 | `matlab::save_ascii(path, span)`, `matlab::save_ascii(path, MatrixReader)` | function templates | `matlab.h` | 52, 126, 128 | — |
-| 130 | `matlab::mean<R>(xs)` | function template | `matlab.h` | 51, 62, 72 | `matlab.mean_int` |
-| 131 | `matlab::mean(xs)` (floating element type) | function template | `matlab.h` | 130 | `matlab.mean` |
-| 132 | `matlab::interp1` | function template | `matlab.h` | 51, 52 | `matlab.interp1` |
-| 133 | `matlab::nextpow2` | function template | `matlab.h` | 70 | `matlab.nextpow2_int8_t`, `matlab.nextpow2_uint8_t`, `matlab.nextpow2_int` |
-| 134 | `matlab::sum` | function | `matlab.h` / `.cpp` | 53 | — |
-| 135 | `matlab::operator/=(vector<double>&, double)` | function | `matlab.h` / `.cpp` | — | — |
-| 136 | `matlab::polyfit1` | function template (float, double) | `matlab.h` / `.cpp` | 51, 62, 72, 101 | `matlab.polyfit1` |
-| 137 | `matlab::polyval` (float, double, complex instantiations) | function template | `matlab.h` / `.cpp` | — | `matlab.polyval` |
-| 138 | `matlab::detail::polyder_noalloc_core` | function template | `matlab.h` / `.cpp` | 62, 72, 88 | (via 139, 140) |
-| 139 | `matlab::polyder` | function template | `matlab.h` / `.cpp` | 138 | `matlab.polyder` |
-| 140 | `matlab::polyder_noalloc<N>` | function template | `matlab.h` | 2, 138 | `matlab.polyder_noalloc` |
-| 141 | `matlab::real_roots2` | function template | `matlab.h` / `.cpp` | 2, 101 | `matlab.roots2` |
-| 142 | `matlab::polyfit` (Eigen only) | function | `matlab.h` / `.cpp` | 5, 52, 62, 70, 74 | `matlab.polyfit` |
-| 143 | `matlab::linspace` | function | `matlab.h` / `.cpp` | 72 | `matlab.linspace` |
-| 144 | `matlab::logspace` | function | `matlab.h` / `.cpp` | 52, 72 | `matlab.logspace` |
-| 145 | `matlab::datenum(local_days)` | function | `matlab.h` / `.cpp` | 51, 72 | `matlab.datenum` |
-| 146 | `matlab::datenum(year_month_day)` | function | `matlab.h` / `.cpp` | 145 | `matlab.datenum` |
-| 147 | `matlab::datenum(int y, int m, int d)` | function | `matlab.h` / `.cpp` | 70, 146 | `matlab.datenum` |
-| 148 | `matlab::normalizationDivisor` *(internal)* | function | `matlab.cpp` | 62, 72 | (via 150, 151) |
-| 149 | `matlab::DeviationSums`, `matlab::deviationSums` *(internal)* | struct / function | `matlab.cpp` | 62, 101, 131 | (via 150) |
-| 150 | `matlab::cov` | function | `matlab.h` / `.cpp` | 148, 149 | `matlab.cov`, `matlab.cov2` |
-| 151 | `matlab::var` | function | `matlab.h` / `.cpp` | 101, 131, 148 | `matlab.var` |
-| 152 | `matlab::std` | function | `matlab.h` / `.cpp` | 151 | `matlab.std` |
-| 153 | `extremumOfParabola<R>(span xs, span ys)` (Eigen only) | function template | `math.h` / `.cpp` | 5, 71, 73, 101, 130 | `math.extremumOfParabola2` |
-| 154 | `matlab::corr` | function | `matlab_statistics.h` / `.cpp` | 150 | `matlab_statistics.corr`, `matlab_statistics.corr2` |
-| 155 | `matlab::blackman_fn` | function | `matlab_signal.h` / `.cpp` | 51 | `matlab_signal.blackman_fn` |
-| 156 | `matlab::blackman` | function | `matlab_signal.h` / `.cpp` | 51, 74, 88 | — |
-| 157 | `matlab::gausswin_fn` | function | `matlab_signal.h` / `.cpp` | 72, 101 | `matlab_signal.gausswin_fn` |
-| 158 | `matlab::gausswin` | function | `matlab_signal.h` / `.cpp` | 62, 72, 74, 101 | — |
-| 159 | `matlab::hann_poisson_fn` | function | `matlab_signal.h` / `.cpp` | 51 | `matlab_signal.hann_poisson_fn` |
-| 160 | `matlab::hann_poisson` | function | `matlab_signal.h` / `.cpp` | 51, 62, 74 | `matlab_signal.hann_poisson` |
-| 161 | `matlab::kaiser_fn` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 101 | `matlab_signal.kaiser_fn` |
-| 162 | `matlab::kaiser` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 62, 74, 101 | `matlab_signal.kaiser` |
-| 163 | `matlab::sinc` | function | `matlab_signal.h` / `.cpp` | 44, 51 | `matlab_signal.sinc` |
-| 164 | `matlab::analog_proto_poles` *(internal)* | function | `matlab_signal.cpp` | 72 | (via 172) |
-| 165 | `matlab::bilinear(complex s)` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
-| 166 | `matlab::poly_from_roots` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
-| 167 | `matlab::polyval(vector<complex>, complex)` *(internal)* | function | `matlab_signal.cpp` | 137 | (via 172) |
-| 168 | `matlab::real_coeffs` *(internal)* | function | `matlab_signal.cpp` | — | (via 172) |
-| 169 | `matlab::make_coeffs` *(internal)* | function | `matlab_signal.cpp` | 42, 166, 167, 168 | (via 172) |
-| 170 | `matlab::butter_lp`, `butter_hp`, `butter_bp`, `butter_bs` *(internal)* | functions | `matlab_signal.cpp` | 164, 165, 169 | (via 172) |
-| 171 | `matlab::poly_mul` *(internal)* | function | `matlab_signal.cpp` | — | (via 174) |
-| 172 | `matlab::butter` | function | `matlab_signal.h` / `.cpp` | 41, 42, 74, 170 | `matlab_signal.butter_*` (17 tests) |
-| 173 | `matlab::freqz` | function | `matlab_signal.h` / `.cpp` | 137 | `matlab_signal.freqz` |
-| 174 | `matlab::bilinear(b, a, fs, fp)` | function | `matlab_signal.h` / `.cpp` | 42, 171 | `matlab_signal.bilinear_*` (5 tests) |
-| 175 | `SharpeInputType`, `SharpeAggregation` | enums | `finance.h` | — | (via 177) |
-| 176 | `excessReturn` *(internal)* | function | `finance.cpp` | 175 | (via 177) |
-| 177 | `sharpe(span asset, span riskless, ...)`, `sharpe(span asset, double riskless, ...)` | functions | `finance.h` / `.cpp` | 62, 125, 175, 176 | `finance.sharpe_*` (5 tests) |
-| 178 | `iosr::statistics::HyndmanFanMethodType` | enum | `iosr_statistics_quantile.h` | — | (via 182) |
-| 179 | `iosr::statistics::detail::HyndmanFanMethod` | struct | `iosr_statistics_quantile.h` | — | (via 180) |
-| 180 | `iosr::statistics::detail::hyndman_fan_method` | function | `iosr_statistics_quantile.h` / `.cpp` | 178, 179 | (via 182) |
-| 181 | `iosr::statistics::weighted_index` *(internal)* | function | `iosr_statistics_quantile.cpp` | — | (via 182) |
-| 182 | `iosr::statistics::quantile` | function | `iosr_statistics_quantile.h` / `.cpp` | 52, 62, 180, 181 | `iosr_statistics_quantile.*` (4 tests) |
+| 126 | `MatrixReader<T>` | struct template | `matlab.h` | 54 | ✅ Done: `matlab.MatrixReader` |
+| 127 | `matlab::rad2deg`, `matlab::deg2rad` | function templates | `matlab.h` | 51 | ✅ Done: `matlab.rad2deg`, `matlab.deg2rad`, `matlab.rad2deg_deg2rad_more` |
+| 128 | `matlab::detail::save_ascii_core` | function | `matlab.h` / `.cpp` | 20, 52, 62, 92 | ✅ Done (via 129: `matlab.save_ascii_error`) |
+| 129 | `matlab::save_ascii(path, span)`, `matlab::save_ascii(path, MatrixReader)` | function templates | `matlab.h` | 52, 126, 128 | ✅ Done: `matlab.save_ascii_span`, `matlab.save_ascii_MatrixReader`, `matlab.save_ascii_error` (the MatrixReader overload now takes a `path`, like the span overload) |
+| 130 | `matlab::mean<R>(xs)` | function template | `matlab.h` | 51, 62, 72 | ✅ Done: `matlab.mean_int`, `matlab.mean_more`, `matlab.mean_empty_dies` |
+| 131 | `matlab::mean(xs)` (floating element type) | function template | `matlab.h` | 130 | ✅ Done: `matlab.mean`, `matlab.mean_more` |
+| 132 | `matlab::interp1` | function template | `matlab.h` | 51, 52 | ✅ Done: `matlab.interp1`, `matlab.interp1_more` (fixed: a NaN query returned v[0], now NaN like MATLAB; mixed float/double types didn't compile) |
+| 133 | `matlab::nextpow2` | function template | `matlab.h` | 70 | ✅ Done: `matlab.nextpow2_int8_t`, `matlab.nextpow2_uint8_t` (fixed: the loops skipped the last value), `matlab.nextpow2_int`, `matlab.nextpow2_more` |
+| 134 | `matlab::sum` | function | `matlab.h` / `.cpp` | 53 | ✅ Done: `matlab.sum` |
+| 135 | `matlab::operator/=(vector<double>&, double)` | function | `matlab.h` / `.cpp` | — | ✅ Done: `matlab.divide_assign` |
+| 136 | `matlab::polyfit1` | function template (float, double) | `matlab.h` / `.cpp` | 51, 62, 72, 101 | ✅ Done: `matlab.polyfit1`, `matlab.polyfit1_more` |
+| 137 | `matlab::polyval` (float, double, complex instantiations) | function template | `matlab.h` / `.cpp` | — | ✅ Done: `matlab.polyval`, `matlab.polyval_more` |
+| 138 | `matlab::detail::polyder_noalloc_core` | function template | `matlab.h` / `.cpp` | 62, 72, 88 | ✅ Done (via 139, 140) |
+| 139 | `matlab::polyder` | function template | `matlab.h` / `.cpp` | 138 | ✅ Done: `matlab.polyder`, `matlab.polyder_more` |
+| 140 | `matlab::polyder_noalloc<N>` | function template | `matlab.h` | 2, 138 | ✅ Done: `matlab.polyder_noalloc`, `matlab.polyder_more` |
+| 141 | `matlab::real_roots2` | function template | `matlab.h` / `.cpp` | 2, 101 | ✅ Done: `matlab.roots2`, `matlab.real_roots2_more` (added docs; now supports a zero leading coefficient and uses the cancellation-free formula) |
+| 142 | `matlab::polyfit` (Eigen only) | function | `matlab.h` / `.cpp` | 5, 52, 62, 70, 74 | ✅ Done: `matlab.polyfit`, `matlab.polyfit_more` (now guarded by `MEADOW_HAS_EIGEN`) |
+| 143 | `matlab::linspace` | function | `matlab.h` / `.cpp` | 72 | ✅ Done: `matlab.linspace`, `matlab.linspace_more` (fixed: n = 1 returned NaN, now {x2} like MATLAB; the last point wasn't always exactly x2, e.g. n = 50) |
+| 144 | `matlab::logspace` | function | `matlab.h` / `.cpp` | 52, 72 | ✅ Done: `matlab.logspace`, `matlab.logspace_more` (fixed: same as 143) |
+| 145 | `matlab::datenum(local_days)` | function | `matlab.h` / `.cpp` | 51, 72 | ✅ Done: `matlab.datenum`, `matlab.datenum_more` |
+| 146 | `matlab::datenum(year_month_day)` | function | `matlab.h` / `.cpp` | 145 | ✅ Done: `matlab.datenum_more`, `matlab.datenum_invalid_date_asserts` |
+| 147 | `matlab::datenum(int y, int m, int d)` | function | `matlab.h` / `.cpp` | 70, 146 | ✅ Done: `matlab.datenum`, `matlab.datenum_more`, `matlab.datenum_invalid_date_asserts` |
+| 148 | `matlab::normalizationDivisor` *(internal)* | function | `matlab.cpp` | 62, 72 | ✅ Done (via 150, 151: `matlab.cov_var_std_invalid_arguments_die`) |
+| 149 | `matlab::DeviationSums`, `matlab::deviationSums` *(internal)* | struct / function | `matlab.cpp` | 62, 101, 131 | ✅ Done (via 150: `matlab.cov_var_std_more`) |
+| 150 | `matlab::cov` | function | `matlab.h` / `.cpp` | 148, 149 | ✅ Done: `matlab.cov`, `matlab.cov2`, `matlab.cov_var_std_more`, `matlab.cov_var_std_invalid_arguments_die` |
+| 151 | `matlab::var` | function | `matlab.h` / `.cpp` | 101, 131, 148 | ✅ Done: `matlab.var`, `matlab.cov_var_std_more`, `matlab.cov_var_std_invalid_arguments_die` |
+| 152 | `matlab::std` | function | `matlab.h` / `.cpp` | 151 | ✅ Done: `matlab.std`, `matlab.cov_var_std_more`, `matlab.cov_var_std_invalid_arguments_die` |
+| 153 | `extremumOfParabola<R>(span xs, span ys)` (Eigen only) | function template | `math.h` / `.cpp` | 5, 71, 73, 101, 130 | ✅ Done: `math.extremumOfParabola2`, `math.extremumOfParabola_float_instantiations` |
+| 154 | `matlab::corr` | function | `matlab_statistics.h` / `.cpp` | 150 | ✅ Done: `matlab_statistics.corr`, `matlab_statistics.corr2`, `matlab_statistics.corr_more`, `matlab_statistics.corr_invalid_arguments_die` |
+| 155 | `matlab::blackman_fn` | function | `matlab_signal.h` / `.cpp` | 51 | ✅ Done: `matlab_signal.blackman_fn`, `matlab_signal.blackman` |
+| 156 | `matlab::blackman` | function | `matlab_signal.h` / `.cpp` | 51, 74, 88 | ✅ Done: `matlab_signal.blackman`, `matlab_signal.windows_negative_length_die` (fixed: L = 1 returned NaN, now {1} like MATLAB; added the missing `CHECK(L >= 0)`) |
+| 157 | `matlab::gausswin_fn` | function | `matlab_signal.h` / `.cpp` | 72, 101 | ✅ Done: `matlab_signal.gausswin_fn`, `matlab_signal.gausswin` |
+| 158 | `matlab::gausswin` | function | `matlab_signal.h` / `.cpp` | 62, 72, 74, 101 | ✅ Done: `matlab_signal.gausswin`, `matlab_signal.windows_negative_length_die` (fixed: L = 1 returned NaN, now {1} like MATLAB) |
+| 159 | `matlab::hann_poisson_fn` | function | `matlab_signal.h` / `.cpp` | 51 | ✅ Done: `matlab_signal.hann_poisson_fn`, `matlab_signal.hann_poisson_more` |
+| 160 | `matlab::hann_poisson` | function | `matlab_signal.h` / `.cpp` | 51, 62, 74 | ✅ Done: `matlab_signal.hann_poisson`, `matlab_signal.hann_poisson_more` (fixed: L = 1 returned NaN, now {1}) |
+| 161 | `matlab::kaiser_fn` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 101 | ✅ Done: `matlab_signal.kaiser_fn`, `matlab_signal.kaiser_more` |
+| 162 | `matlab::kaiser` (`cyl_bessel_i` or Boost only) | function | `matlab_signal.h` / `.cpp` | 62, 74, 101 | ✅ Done: `matlab_signal.kaiser`, `matlab_signal.kaiser_more` (fixed: L = 1 returned NaN, now {1} like MATLAB) |
+| 163 | `matlab::sinc` | function | `matlab_signal.h` / `.cpp` | 44, 51 | ✅ Done: `matlab_signal.sinc`, `matlab_signal.sinc_symmetry_and_known_values`, `matlab_signal.sinc_series_threshold` |
+| 164 | `matlab::analog_proto_poles` *(internal)* | function | `matlab_signal.cpp` | 72 | ✅ Done (via 172) |
+| 165 | `matlab::bilinear(complex s)` *(internal)* | function | `matlab_signal.cpp` | — | ✅ Done (via 172) |
+| 166 | `matlab::poly_from_roots` *(internal)* | function | `matlab_signal.cpp` | — | ✅ Done (via 172) |
+| 167 | `matlab::polyval(vector<complex>, complex)` *(internal)* | function | `matlab_signal.cpp` | 137 | ✅ Done (via 172) |
+| 168 | `matlab::real_coeffs` *(internal)* | function | `matlab_signal.cpp` | — | ✅ Done (via 172) |
+| 169 | `matlab::make_coeffs` *(internal)* | function | `matlab_signal.cpp` | 42, 166, 167, 168 | ✅ Done (via 172) |
+| 170 | `matlab::butter_lp`, `butter_hp`, `butter_bp`, `butter_bs` *(internal)* | functions | `matlab_signal.cpp` | 164, 165, 169 | ✅ Done (via 172) |
+| 171 | `matlab::poly_mul` *(internal)* | function | `matlab_signal.cpp` | — | ✅ Done (via 174) |
+| 172 | `matlab::butter` | function | `matlab_signal.h` / `.cpp` | 41, 42, 74, 170 | ✅ Done: `matlab_signal.butter_*` (17 tests) |
+| 173 | `matlab::freqz` | function | `matlab_signal.h` / `.cpp` | 137 | ✅ Done: `matlab_signal.freqz`, `matlab_signal.freqz_more` (fixed: wrong phase if b and a have different sizes) |
+| 174 | `matlab::bilinear(b, a, fs, fp)` | function | `matlab_signal.h` / `.cpp` | 42, 171 | ✅ Done: `matlab_signal.bilinear_*` (7 tests) (empty b or a is now a CHECK, which also fixes the GCC Release `-Wnull-dereference`) |
+| 175 | `SharpeInputType`, `SharpeAggregation` | enums | `finance.h` | — | ✅ Done (via 177) |
+| 176 | `excessReturn` *(internal)* | function | `finance.cpp` | 175 | ✅ Done (via 177) |
+| 177 | `sharpe(span asset, span riskless, ...)`, `sharpe(span asset, double riskless, ...)` | functions | `finance.h` / `.cpp` | 62, 125, 175, 176 | ✅ Done: `finance.sharpe_*` (9 tests) (fixed: the documented assert on non-finite excess returns was missing) |
+| 178 | `iosr::statistics::HyndmanFanMethodType` | enum | `iosr_statistics_quantile.h` | — | ✅ Done (via 182) |
+| 179 | `iosr::statistics::detail::HyndmanFanMethod` | struct | `iosr_statistics_quantile.h` | — | ✅ Done (via 180) |
+| 180 | `iosr::statistics::detail::hyndman_fan_method` | function | `iosr_statistics_quantile.h` / `.cpp` | 178, 179 | ✅ Done: `iosr_statistics_quantile.hyndman_fan_method` |
+| 181 | `iosr::statistics::weighted_index` *(internal)* | function | `iosr_statistics_quantile.cpp` | — | ✅ Done (via 182) |
+| 182 | `iosr::statistics::quantile` | function | `iosr_statistics_quantile.h` / `.cpp` | 52, 62, 180, 181 | ✅ Done: `iosr_statistics_quantile.*` (8 tests) |
 
 ## Layer 4: DSP, reactive state engine, SDL
 

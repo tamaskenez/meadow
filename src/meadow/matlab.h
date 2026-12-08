@@ -62,7 +62,7 @@ template<class T>
 
 template<class T>
     requires std::integral<T> || std::floating_point<T>
-[[nodiscard]] std::expected<void, std::string> save_ascii(const char* path, const MatrixReader<T>& mr)
+[[nodiscard]] std::expected<void, std::string> save_ascii(const std::filesystem::path& path, const MatrixReader<T>& mr)
 {
     return detail::save_ascii_core(path, [&](FILE* f) {
         for (size_t r = 0; r < mr.rows; ++r) {
@@ -100,6 +100,14 @@ template<class X, class V, class XQ>
     requires std::floating_point<XQ>
 auto interp1(X&& x, V&& v, XQ xq) -> std::decay_t<decltype(*std::begin(v))>
 {
+    using R = std::decay_t<decltype(*std::begin(v))>;
+    if constexpr (std::floating_point<R>) {
+        if (std::isnan(xq)) {
+            return std::numeric_limits<R>::quiet_NaN();
+        }
+    } else {
+        assert(!std::isnan(xq));
+    }
     if (std::size(x) < 1) {
         assert(false);
         return NAN;
@@ -118,7 +126,7 @@ auto interp1(X&& x, V&& v, XQ xq) -> std::decay_t<decltype(*std::begin(v))>
 
     const auto xi = static_cast<XQ>(*(std::begin(x) + i));
     const auto xj = static_cast<XQ>(*(std::begin(x) + j));
-    return std::lerp(*(std::begin(v) + i), *(std::begin(v) + j), (xq - xi) / (xj - xi));
+    return static_cast<R>(std::lerp(*(std::begin(v) + i), *(std::begin(v) + j), (xq - xi) / (xj - xi)));
 }
 
 template<class T>
@@ -176,6 +184,14 @@ std::inplace_vector<T, N> polyder_noalloc(std::span<const T> cs)
     return r;
 }
 
+// Real roots of the polynomial cs[0] x^2 + cs[1] x + cs[2], in ascending order (only float and double are
+// instantiated).
+// - Two distinct roots if the discriminant is positive, one (double) root if it's zero, none if it's negative.
+// - If cs[0] == 0 it's a linear equation with the single root -cs[2] / cs[1]. If cs[0] == cs[1] == 0 there's no root
+//   (or every x is a root, if cs[2] == 0, too), the result is empty, like MATLAB's `roots`.
+// - Uses the numerically stable form of the quadratic formula (no cancellation when |cs[1]| >> |cs[0] cs[2]|).
+// - The discriminant is compared to zero exactly: nearly double roots of a rounded polynomial can be reported as two
+//   close roots or as none.
 template<class T>
 std::inplace_vector<T, 2> real_roots2(std::span<const T, 3> cs);
 
@@ -187,7 +203,9 @@ std::vector<double> polyfit(
 );
 #endif
 
+// n evenly spaced points from x1 to x2, both included exactly. Like MATLAB, n == 1 returns {x2}.
 std::vector<double> linspace(double x1, double x2, size_t n);
+// 10^linspace(e1, e2, n).
 std::vector<double> logspace(double e1, double e2, size_t n);
 
 double datenum(std::chrono::local_days d);

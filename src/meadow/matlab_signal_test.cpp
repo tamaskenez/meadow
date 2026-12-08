@@ -754,3 +754,152 @@ TEST(matlab_signal, sinc_series_threshold)
         EXPECT_NEAR(matlab::sinc(-x), series, 4.5e-16) << f;
     }
 }
+
+TEST(matlab_signal, blackman)
+{
+    for (int L : {2, 3, 7, 8, 64}) {
+        const auto w = matlab::blackman(L);
+        ASSERT_EQ(w.size(), sucast(L));
+        for (int n = 0; n < L; ++n) {
+            EXPECT_NEAR(w[sucast(n)], matlab::blackman_fn(n, L), 1e-15) << L << " " << n;
+            // Symmetric.
+            EXPECT_NEAR(w[sucast(n)], w[sucast(L - 1 - n)], 1e-15);
+        }
+    }
+    // MATLAB: blackman(3) = [0 1 0] (with -1.4e-17 at the ends).
+    expect_near(matlab::blackman(3), {0, 1, 0}, 1e-15);
+    EXPECT_TRUE(matlab::blackman(0).empty());
+    // Like MATLAB, a single-point window is 1.
+    EXPECT_EQ(matlab::blackman(1), vector<double>({1}));
+    EXPECT_EQ(matlab::blackman_fn(0, 1), 1.0);
+    EXPECT_EQ(matlab::blackman_fn(1, 1), 0.0);
+}
+
+TEST(matlab_signal, gausswin)
+{
+    for (int L : {2, 3, 7, 8, 64}) {
+        for (double alpha : {0.5, 2.5, 4.0}) {
+            const auto w = matlab::gausswin(L, alpha);
+            ASSERT_EQ(w.size(), sucast(L));
+            for (int n = 0; n < L; ++n) {
+                EXPECT_NEAR(w[sucast(n)], matlab::gausswin_fn(n, L, alpha), 1e-15);
+            }
+            // The ends are exp(-alpha^2 / 2).
+            EXPECT_NEAR(w.front(), exp(-square(alpha) / 2), 1e-15);
+            EXPECT_NEAR(w.back(), exp(-square(alpha) / 2), 1e-15);
+        }
+    }
+    // MATLAB: gausswin(5) (alpha = 2.5): exp(-(2.5 * [-2 -1 0 1 2] / 2).^2 / 2).
+    expect_near(matlab::gausswin(5, 2.5), {exp(-3.125), exp(-0.78125), 1, exp(-0.78125), exp(-3.125)}, 1e-15);
+    EXPECT_TRUE(matlab::gausswin(0, 2.5).empty());
+    // Like MATLAB, a single-point window is 1.
+    EXPECT_EQ(matlab::gausswin(1, 2.5), vector<double>({1}));
+    EXPECT_EQ(matlab::gausswin_fn(0, 1, 2.5), 1.0);
+}
+
+#if MEADOW_HAS_CYL_BESSEL_I == 1 || MEADOW_HAS_BOOST == 1
+TEST(matlab_signal, kaiser_more)
+{
+    EXPECT_TRUE(matlab::kaiser(0, 1.0).empty());
+    // Like MATLAB, a single-point window is 1.
+    EXPECT_EQ(matlab::kaiser(1, 1.0), vector<double>({1}));
+    EXPECT_EQ(matlab::kaiser_fn(0, 1, 1.0), 1.0);
+    // beta = 0 is the rectangular window.
+    expect_near(matlab::kaiser(5, 0.0), {1, 1, 1, 1, 1}, 0);
+    // The ends are 1 / I0(beta). MATLAB: kaiser(2, 1.78) = [0.509303391023423 0.509303391023423].
+    expect_near(matlab::kaiser(2, 1.78), {0.509303391023423, 0.509303391023423}, 1e-15);
+}
+#endif
+
+TEST(matlab_signal, hann_poisson_more)
+{
+    EXPECT_TRUE(matlab::hann_poisson(0, 1.0).empty());
+    // Like the other windows, a single-point window is 1.
+    EXPECT_EQ(matlab::hann_poisson(1, 1.0), vector<double>({1}));
+    EXPECT_EQ(matlab::hann_poisson_fn(0, 1, 1.0), 1.0);
+    // alpha = 0 is the Hann window. MATLAB: hann(5) = [0 0.5 1 0.5 0].
+    expect_near(matlab::hann_poisson(5, 0.0), {0, 0.5, 1, 0.5, 0}, 1e-15);
+    // The center is 1 and the ends are 0 for any alpha.
+    for (double alpha : {0.5, 2.0, 10.0}) {
+        const auto w = matlab::hann_poisson(9, alpha);
+        EXPECT_NEAR(w[4], 1.0, 1e-15);
+        EXPECT_EQ(w.front(), 0.0);
+        EXPECT_NEAR(w.back(), 0.0, 1e-15);
+    }
+}
+
+#if GTEST_HAS_DEATH_TEST
+TEST(matlab_signal, windows_negative_length_die)
+{
+    EXPECT_DEATH((void)matlab::blackman(-1), "");
+    EXPECT_DEATH((void)matlab::gausswin(-1, 2.5), "");
+    EXPECT_DEATH((void)matlab::hann_poisson(-1, 1.0), "");
+  #if MEADOW_HAS_CYL_BESSEL_I == 1 || MEADOW_HAS_BOOST == 1
+    EXPECT_DEATH((void)matlab::kaiser(-1, 1.0), "");
+  #endif
+}
+#endif
+
+TEST(matlab_signal, freqz_more)
+{
+    using C = std::complex<double>;
+    // H(z) = 1 / (1 - 0.5 z^-1): b and a have different sizes.
+    const double b[] = {1};
+    const double a[] = {1, -0.5};
+    for (double w : {0.0, 0.3, num::pi / 2, 2.0, num::pi}) {
+        const auto expected = 1.0 / (1.0 - 0.5 * std::exp(C(0, -w)));
+        assert_near(matlab::freqz(b, a, w), expected, 1e-15);
+    }
+    // FIR: H(z) = 1 + z^-1 + z^-2, a = 1.
+    const double b3[] = {1, 1, 1};
+    const double a1[] = {1};
+    // MATLAB: freqz([1 1 1], 1, [0 pi/2 pi]) = [3, -1i, 1]
+    assert_near(matlab::freqz(b3, a1, 0), C(3, 0), 1e-15);
+    assert_near(matlab::freqz(b3, a1, num::pi / 2), C(0, -1), 1e-15);
+    assert_near(matlab::freqz(b3, a1, num::pi), C(1, 0), 1e-15);
+    // A pure delay: H(z) = z^-1, |H| = 1, phase = -w.
+    const double delay[] = {0, 1};
+    assert_near(matlab::freqz(delay, a1, 0.7), std::exp(C(0, -0.7)), 1e-15);
+    // Padding b or a with trailing zeros doesn't change the response, leading zeros delay it.
+    const double a_padded[] = {1, -0.5, 0, 0};
+    assert_near(matlab::freqz(b, a_padded, 0.3), matlab::freqz(b, a, 0.3), 1e-15);
+}
+
+TEST(matlab_signal, bilinear_more)
+{
+    // MATLAB: [b,a] = bilinear([1], [1,1], 1) -> b = [1/3 1/3], a = [1 -1/3].
+    const double b_a[] = {1.0};
+    const double a_a[] = {1.0, 1.0};
+    auto r = matlab::bilinear(b_a, a_a, 1.0, std::nullopt);
+    expect_near(r.b, {1.0 / 3, 1.0 / 3}, 1e-15);
+    expect_near(r.a, {1, -1.0 / 3}, 1e-15);
+
+    // Order 0: a constant gain is unchanged.
+    const double k[] = {2.0};
+    const double one[] = {4.0};
+    r = matlab::bilinear(k, one, 10.0, std::nullopt);
+    expect_near(r.b, {0.5}, 0);
+    expect_near(r.a, {1}, 0);
+
+    // A higher-order numerator: H(s) = s / 4 (differentiator) is improper, the transform still works:
+    // s -> 2 fs (z - 1) / (z + 1). MATLAB: [b,a] = bilinear([1 0], [4], 1) -> b = [0.5 -0.5], a = [1 1].
+    const double s_num[] = {1.0, 0.0};
+    r = matlab::bilinear(s_num, one, 1.0, std::nullopt);
+    expect_near(r.b, {0.5, -0.5}, 1e-15);
+    expect_near(r.a, {1, 1}, 1e-15);
+
+    // With prewarping the analog and digital responses match at fp.
+    const double fs = 1000, fp = 100;
+    r = matlab::bilinear(b_a, a_a, fs, fp);
+    const auto analog = 1.0 / (std::complex<double>(0, 2 * num::pi * fp) + 1.0);
+    assert_near(matlab::freqz(r.b, r.a, 2 * num::pi * fp / fs), analog, 1e-12);
+}
+
+#if GTEST_HAS_DEATH_TEST
+TEST(matlab_signal, bilinear_empty_coefficients_die)
+{
+    const double one[] = {1.0};
+    EXPECT_DEATH((void)matlab::bilinear({}, one, 1.0, std::nullopt), "");
+    EXPECT_DEATH((void)matlab::bilinear(one, {}, 1.0, std::nullopt), "");
+}
+#endif

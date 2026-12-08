@@ -196,6 +196,10 @@ double rectwin_fn(int n, int L)
 
 std::vector<double> blackman(int L)
 {
+    CHECK(L >= 0);
+    if (L == 1) {
+        return {1.0}; // Like MATLAB. The formula divides by L - 1 = 0.
+    }
     vector<double> w(sucast(L));
     const double c0 = 2 * num::pi / (L - 1);
     const double c1 = 4 * num::pi / (L - 1);
@@ -210,12 +214,18 @@ double blackman_fn(int n, int L)
     if (n < 0 || L <= n) {
         return 0.0;
     }
+    if (L == 1) {
+        return 1.0;
+    }
     return 0.42 - 0.5 * cos(2 * num::pi * n / (L - 1)) + 0.08 * cos(4 * num::pi * n / (L - 1));
 }
 
 vector<double> gausswin(int L, double alpha)
 {
     CHECK(L >= 0);
+    if (L == 1) {
+        return {1.0}; // Like MATLAB. The formula divides by (L - 1) / 2 = 0.
+    }
     vector<double> w(sucast(L));
     const double center = (ifcast<double>(L) - 1) / 2;
     for (int n = 0; n < L; ++n) {
@@ -230,6 +240,9 @@ double gausswin_fn(int n, int L, double alpha)
     if (n < 0 || L <= n) {
         return 0.0;
     }
+    if (L == 1) {
+        return 1.0;
+    }
     const double center = (ifcast<double>(L) - 1) / 2;
     const double dn = n - center;
     return exp(-0.5 * square(alpha * dn / center));
@@ -240,6 +253,9 @@ double kaiser_fn(int n, int L, double beta)
 {
     if (n < 0 || L <= n) {
         return 0.0;
+    }
+    if (L == 1) {
+        return 1.0;
     }
     const double N_over_2 = (double(L) - 1) / 2;
 
@@ -260,6 +276,9 @@ vector<double> kaiser(int L, double beta)
   #else
     using boost::math::cyl_bessel_i;
   #endif
+    if (L == 1) {
+        return {1.0}; // Like MATLAB. The formula divides by (L - 1) / 2 = 0.
+    }
     vector<double> w(sucast(L));
     const double N_over_2 = (double(L) - 1) / 2;
     const double denom = cyl_bessel_i(0.0, beta);
@@ -275,6 +294,9 @@ double hann_poisson_fn(int n, int L, double alpha)
     if (n < 0 || L <= n) {
         return 0.0;
     }
+    if (L == 1) {
+        return 1.0;
+    }
     const double N = L - 1;
     return 0.5 * (1 - cos(2 * num::pi * n / N)) * exp(-alpha * abs(N - 2 * n) / N);
 }
@@ -282,6 +304,9 @@ double hann_poisson_fn(int n, int L, double alpha)
 vector<double> hann_poisson(int L, double alpha)
 {
     CHECK(L >= 0);
+    if (L == 1) {
+        return {1.0}; // Like the other windows. The formula divides by L - 1 = 0.
+    }
     vector<double> w(sucast(L));
     const double N = L - 1;
     for (int n = 0; n < L; ++n) {
@@ -334,8 +359,17 @@ TransferFunctionCoeffs butter(int order, const FilterType::V& filter)
 
 std::complex<double> freqz(std::span<const double> b, std::span<const double> a, double w)
 {
-    const std::complex<double> z_inv = std::exp(std::complex<double>(0.0, w));
-    return polyval(b, z_inv) / polyval(a, z_inv);
+    // H = sum_k b[k] z^-k / sum_k a[k] z^-k. Evaluating b and a as polynomials in z would be wrong (by a factor of
+    // z^(a.size() - b.size())) if they have different sizes.
+    const std::complex<double> z_inv = std::exp(std::complex<double>(0.0, -w));
+    auto eval_in_z_inv = [z_inv](std::span<const double> cs) {
+        std::complex<double> s = 0;
+        for (auto c : cs | vi::reverse) {
+            s = s * z_inv + c;
+        }
+        return s;
+    };
+    return eval_in_z_inv(b) / eval_in_z_inv(a);
 }
 
 TransferFunctionCoeffs
@@ -347,7 +381,7 @@ bilinear(std::span<const double> b, std::span<const double> a, double fs, std::o
     const double lam =
       fp.has_value() ? 2.0 * std::numbers::pi * fp.value() / std::tan(std::numbers::pi * fp.value() / fs) : 2.0 * fs;
 
-    assert(!b.empty() && !a.empty());
+    CHECK(!b.empty() && !a.empty()); // Also tells GCC (-Wnull-dereference) that zm1, zp1 are not empty.
     const size_t n = std::max(b.size(), a.size()) - 1; // filter order
 
     // Pad numerator and denominator to the same order n (prepend zeros).

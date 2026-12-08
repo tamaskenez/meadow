@@ -10,13 +10,17 @@ double excessReturn(double asset, double riskless, SharpeInputType input, Sharpe
 {
     const double asset_factor = input == SharpeInputType::return_factor ? asset : 1.0 + asset;
     const double riskless_factor = input == SharpeInputType::return_factor ? riskless : 1.0 + riskless;
-    switch (aggregation) {
-    case SharpeAggregation::arithmetic:
-        return asset_factor - riskless_factor;
-    case SharpeAggregation::geometric:
-        return std::log(asset_factor / riskless_factor);
-    }
-    std::unreachable();
+    const double r = [&] {
+        switch (aggregation) {
+        case SharpeAggregation::arithmetic:
+            return asset_factor - riskless_factor;
+        case SharpeAggregation::geometric:
+            return std::log(asset_factor / riskless_factor);
+        }
+        std::unreachable();
+    }();
+    assert(std::isfinite(r)); // See the precondition of `sharpe`.
+    return r;
 }
 } // namespace
 

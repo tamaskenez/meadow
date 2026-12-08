@@ -144,19 +144,28 @@ template void polyder_noalloc_core(std::span<const double> cs, std::span<double>
 template<class T>
 std::inplace_vector<T, 2> real_roots2(std::span<const T, 3> cs)
 {
-    const auto D = square(cs[1]) - 4 * cs[0] * cs[2];
+    const T a = cs[0], b = cs[1], c = cs[2];
+    if (a == 0) {
+        if (b == 0) {
+            return {};
+        }
+        return std::inplace_vector<T, 2>({-c / b});
+    }
+    const auto D = square(b) - 4 * a * c;
     if (D < 0) {
         return {};
     }
-    if (D > 0) {
-        const auto sqrt_D = sqrt(D);
-        auto r = std::inplace_vector<T, 2>({(-cs[1] - sqrt_D) / (2 * cs[0]), (-cs[1] + sqrt_D) / (2 * cs[0])});
-        if (r[0] > r[1]) {
-            std::swap(r[0], r[1]);
-        }
-        return r;
+    if (D == 0) {
+        return std::inplace_vector<T, 2>({-b / (2 * a)});
     }
-    return std::inplace_vector<T, 2>({-cs[1] / (2 * cs[0])});
+    // q = -(b + sign(b) sqrt(D)) / 2 adds two numbers of the same sign, so it doesn't lose precision. The roots are
+    // q / a and c / q (Vieta: their product is c / a). q != 0 because D > 0.
+    const auto q = -(b + std::copysign(std::sqrt(D), b)) / 2;
+    auto r = std::inplace_vector<T, 2>({q / a, c / q});
+    if (r[0] > r[1]) {
+        std::swap(r[0], r[1]);
+    }
+    return r;
 }
 
 template std::inplace_vector<float, 2> real_roots2(std::span<const float, 3> cs);
@@ -208,29 +217,31 @@ std::vector<double> polyfit(
 
 std::vector<double> linspace(double x1, double x2, size_t n)
 {
+    if (n == 1) {
+        return {x2};
+    }
     std::vector<double> r;
     r.reserve(n);
-    const double one_over_n_minus_1 = 1.0 / ifcast<double>(n - 1);
+    const double n_minus_1 = ifcast<double>(n - 1);
     for (size_t i = 0; i < n; ++i) {
-        r.push_back(std::lerp(x1, x2, ifcast<double>(i) * one_over_n_minus_1));
+        // Divide (not multiply by 1 / (n - 1)) so the last t is exactly 1 and std::lerp returns exactly x2.
+        r.push_back(std::lerp(x1, x2, ifcast<double>(i) / n_minus_1));
     }
     return r;
 }
 
 std::vector<double> logspace(double e1, double e2, size_t n)
 {
-    std::vector<double> r;
-    r.reserve(n);
-    const double one_over_n_minus_1 = 1.0 / ifcast<double>(n - 1);
-    for (size_t i = 0; i < n; ++i) {
-        r.push_back(pow(10.0, std::lerp(e1, e2, ifcast<double>(i) * one_over_n_minus_1)));
+    auto r = linspace(e1, e2, n);
+    for (auto& x : r) {
+        x = pow(10.0, x);
     }
     return r;
 }
 
 namespace
 {
-// 1970-01-01, the day std::chrono counts from, as a MATLAB serial date number.
+// 2000-01-01 as a MATLAB serial date number.
 constexpr double k_reference_datenum_value = 730486.0;
 constexpr auto k_reference_datenum_local_days =
   chr::local_days(chr::year_month_day{chr::year(2000), chr::month{1}, chr::day{1}});
