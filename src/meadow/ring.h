@@ -6,6 +6,7 @@
 
 // Preallocated vector filling up and wrapping over, replacing old values in a circular manner when pushing items into
 // it, keeping the last N items.
+// Note that this class is only a plan, wasn't used in production. Has tests but functionality is missing.
 template<class T, std::size_t N>
     requires(N > 0)
 class SaturatingRingVector

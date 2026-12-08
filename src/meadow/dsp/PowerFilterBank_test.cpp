@@ -467,20 +467,21 @@ TEST(PowerFilterBank, all_instantiations_agree)
 #if GTEST_HAS_DEATH_TEST
 TEST(PowerFilterBankDeathTest, invalid_arguments)
 {
+    // The conditions are matched, not the messages: without absl, CHECK ignores the message.
     using PFB = PowerFilterBank<float>;
-    EXPECT_DEATH(PFB(0, 1000, 1, 4, 2), "invalid frequency range");
-    EXPECT_DEATH(PFB(1000, 999, 1, 4, 2), "invalid frequency range");
-    EXPECT_DEATH(PFB(100, 1000, 0, 4, 2), "invalid bands_per_octave");
-    EXPECT_DEATH(PFB(100, 1000, 1, 0, 2), "invalid bp_filter_order");
-    EXPECT_DEATH(PFB(100, 1000, 1, 3, 2), "invalid bp_filter_order");
-    EXPECT_DEATH(PFB(100, 1000, 1, PFB::k_max_bp_filter_order + 2, 2), "invalid bp_filter_order");
-    EXPECT_DEATH(PFB(100, 1000, 1, 4, 0.5), "invalid Q");
-    EXPECT_DEATH(PFB(100, 1000, 1, 4, 2, 0, 50), "invalid lpf_freq_ratio");
-    EXPECT_DEATH(PFB(100, 1000, 1, 4, 2, 10, 0), "invalid max_lpf_freq_hz");
+    EXPECT_DEATH(PFB(0, 1000, 1, 4, 2), "lo_freq_hz <= hi_freq_hz");
+    EXPECT_DEATH(PFB(1000, 999, 1, 4, 2), "lo_freq_hz <= hi_freq_hz");
+    EXPECT_DEATH(PFB(100, 1000, 0, 4, 2), "bands_per_octave > 0");
+    EXPECT_DEATH(PFB(100, 1000, 1, 0, 2), "bp_filter_order % 2 == 0");
+    EXPECT_DEATH(PFB(100, 1000, 1, 3, 2), "bp_filter_order % 2 == 0");
+    EXPECT_DEATH(PFB(100, 1000, 1, PFB::k_max_bp_filter_order + 2, 2), "bp_filter_order % 2 == 0");
+    EXPECT_DEATH(PFB(100, 1000, 1, 4, 0.5), "Q > 0.5");
+    EXPECT_DEATH(PFB(100, 1000, 1, 4, 2, 0, 50), "lpf_freq_ratio > 0");
+    EXPECT_DEATH(PFB(100, 1000, 1, 4, 2, 10, 0), "max_lpf_freq_hz > 0");
 
     PFB pfb(100, 1000, 1, 4, 2);
-    EXPECT_DEATH(pfb.prepare_to_play(0), "invalid sample rate");
-    EXPECT_DEATH(pfb.set_lanes(2), "unsupported number of lanes");
+    EXPECT_DEATH(pfb.prepare_to_play(0), "sample_rate_arg > 0");
+    EXPECT_DEATH(pfb.set_lanes(2), "lanes == 0");
     pfb.set_lanes(0); // Restores the default.
     pfb.set_lanes(64);
 }

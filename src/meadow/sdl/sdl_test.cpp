@@ -311,7 +311,7 @@ TEST(sdl, sdl_get_render_drivers)
 {
     const auto drivers = sdl_get_render_drivers();
     EXPECT_EQ(drivers.size(), size_t(SDL_GetNumRenderDrivers()));
-    EXPECT_TRUE(std::ranges::contains(drivers, "software"));
+    EXPECT_TRUE(std::ranges::contains(drivers, std::string_view("software")));
 }
 
 TEST(sdl, properties)
@@ -339,7 +339,7 @@ TEST(sdl, properties)
     EXPECT_EQ(sdl_get_property_as_string(props, "bool_true"), "true");
     EXPECT_EQ(sdl_get_property_as_string(props, "bool_false"), "false");
   #if GTEST_HAS_DEATH_TEST
-    EXPECT_DEATH(std::ignore = sdl_get_property_as_string(props, "missing"), "Invalid property: missing");
+    EXPECT_DEATH(std::ignore = sdl_get_property_as_string(props, "missing"), "pt != SDL_PROPERTY_TYPE_INVALID");
   #endif
     SDL_DestroyProperties(props);
 }
@@ -382,7 +382,7 @@ TEST(sdl, get_extensions_for_mix_decoders)
     ASSERT_TRUE(MIX_Init()) << SDL_GetError();
     const auto extensions = get_extensions_for_mix_decoders();
     // WAV is always built in.
-    EXPECT_TRUE(std::ranges::contains(extensions, "wav"));
+    EXPECT_TRUE(std::ranges::contains(extensions, std::string_view("wav")));
     for (const auto& e : extensions) {
         EXPECT_FALSE(e.empty());
         EXPECT_FALSE(e.starts_with('.')) << e;

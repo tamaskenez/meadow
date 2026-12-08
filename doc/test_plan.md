@@ -79,8 +79,8 @@ depends on. Writing tests in this order means each test only relies on construct
 | 58 | `MEADOW_PP_CAT_II`, `MEADOW_PP_CAT_I`, `MEADOW_PP_CAT` | macros | `cppext.h` | — | ✅ Done: `cppext.PP_CAT` |
 | 59 | `MEADOW_PP_STRINGIZE_I`, `MEADOW_PP_STRINGIZE_A`, `MEADOW_PP_STRINGIZE` | macros | `cppext.h` | — | ✅ Done: `cppext.PP_STRINGIZE` |
 | 60 | `HOLDS` | macro | `cppext.h` | — | ✅ Done: `cppext.HOLDS` |
-| 61 | `meadow_check_failed_handler` (without absl) | function | `cppext.h` / `.cpp` | 52 | — |
-| 62 | `CHECK` (without absl: `assert` in debug, 61 in release; with absl: absl's `CHECK`) | macro | `cppext.h` | 61 | — |
+| 61 | `meadow_check_failed_handler`, `detail::CheckFailed` (without absl) | function / class | `cppext.h` / `.cpp` | 52 | ✅ Done (via 62; run without absl locally, CI always has absl) |
+| 62 | `CHECK`, `DCHECK` (without absl: 61 through `detail::CheckFailed`, `<< message` is accepted and ignored, `DCHECK` is compiled but not evaluated with `NDEBUG`; with absl: absl's) | macros | `cppext.h` | 61 | ✅ Done: `cppext.CHECK_passes`, `DCHECK_is_not_evaluated_with_NDEBUG`, `cppextDeathTest.CHECK_fails` |
 | 63 | `overloaded` + deduction guide | struct template | `cppext.h` | — | (via 64) |
 | 64 | `switch_variant` | function template | `cppext.h` | 63 | — |
 | 65 | `indices_of` | function | `cppext.h` | — | ✅ Done: `cppext.indices_of` |

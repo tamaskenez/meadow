@@ -251,7 +251,7 @@ void PowerFilterBank<IOFloat, ProcFloat>::process_bands(std::span<const IOFloat>
     }
 
     // The output of the bandpasses.
-    array<ProcFloat, Lanes> x;
+    array<ProcFloat, Lanes> x{}; // Initialized for GCC's -Wmaybe-uninitialized, `samples` is not empty.
     for (const auto x_in : samples) {
         x.fill(ffcast<ProcFloat>(x_in));
         for (auto& sl : sections) {

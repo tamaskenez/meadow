@@ -1091,3 +1091,59 @@ TEST(cppext, try_fopen)
         EXPECT_NE(f.error(), 0);
     }
 }
+
+// CHECK and DCHECK, absl's or the fallbacks (without absl the message is ignored, but it must still compile).
+TEST(cppext, CHECK_passes)
+{
+    int message_evaluations = 0;
+    const auto message = [&] {
+        ++message_evaluations;
+        return std::string("message");
+    };
+    const int x = 1;
+    CHECK(x == 1);
+    CHECK(x == 1) << "with a message " << x;
+    CHECK(x == 1) << message(); // Not evaluated on success.
+    DCHECK(x == 1);
+    DCHECK(x == 1) << message();
+    EXPECT_EQ(message_evaluations, 0);
+
+    // The macro's `else` doesn't steal the user's `else`.
+    bool else_reached = false;
+    if (x == 2)
+        CHECK(false) << "not reached";
+    else
+        else_reached = true;
+    EXPECT_TRUE(else_reached);
+}
+
+TEST(cppext, DCHECK_is_not_evaluated_with_NDEBUG)
+{
+    int evaluations = 0;
+    // Not a constant true, otherwise clang would flag the failure branch as unreachable code.
+    const auto count = [&] {
+        return ++evaluations > 0;
+    };
+    DCHECK(count());
+    DCHECK(count()) << "message";
+#ifdef NDEBUG
+    EXPECT_EQ(evaluations, 0);
+#else
+    EXPECT_EQ(evaluations, 2);
+#endif
+}
+
+#if GTEST_HAS_DEATH_TEST
+TEST(cppextDeathTest, CHECK_fails)
+{
+    const int value = 2;
+    EXPECT_DEATH(CHECK(value == 1), "value == 1");
+    EXPECT_DEATH(CHECK(value == 1) << "a message " << value, "value == 1");
+  #ifdef NDEBUG
+    DCHECK(value == 1) << "disabled";
+  #else
+    EXPECT_DEATH(DCHECK(value == 1), "value == 1");
+    EXPECT_DEATH(DCHECK(value == 1) << "a message", "value == 1");
+  #endif
+}
+#endif

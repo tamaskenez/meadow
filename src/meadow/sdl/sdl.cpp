@@ -155,9 +155,10 @@ vector<string> sdl_enumerate_properties(SDL_PropertiesID props)
 string sdl_get_property_as_string(SDL_PropertiesID props, const char* name)
 {
     SDL_PropertyType pt = SDL_GetPropertyType(props, name);
+    CHECK(pt != SDL_PROPERTY_TYPE_INVALID) << format("Invalid property: {}", name);
     switch (pt) {
     case SDL_PROPERTY_TYPE_INVALID:
-        LOG(FATAL) << format("Invalid property: {}", name);
+        break;
     case SDL_PROPERTY_TYPE_POINTER:
         return format("{}", SDL_GetPointerProperty(props, name, nullptr));
     case SDL_PROPERTY_TYPE_STRING:

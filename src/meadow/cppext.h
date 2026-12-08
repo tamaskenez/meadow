@@ -153,18 +153,67 @@ inline void meadow_inline_void_function_with_empty_body() {}
 #define HOLDS(VARIANT, ALTERNATIVE) std::holds_alternative<ALTERNATIVE>(VARIANT)
 
 #if MEADOW_HAS_ABSL == 0
+// Fallbacks for absl's CHECK and DCHECK. A failed check prints the condition and its location, then terminates.
+// CHECK is active in all builds, DCHECK only without NDEBUG (it's compiled but not evaluated with NDEBUG).
+//
+// Like absl's, they can be followed by `<< message`, but here the message is ignored. As in absl, it's evaluated only
+// when the check fails.
 [[noreturn]] void meadow_check_failed_handler(
   const char* condition, const std::source_location location = std::source_location::current()
 );
+
+namespace detail
+{
+// Created when a check fails. Like absl's LogMessageFatal, it terminates in its destructor, at the end of the
+// statement, so `<< message` after the macro isn't unreachable code.
+  #ifdef _MSC_VER
+    #pragma warning(push)
+    #pragma warning(disable: 4722) // Destructor never returns.
+  #endif
+class CheckFailed
+{
+public:
+    explicit CheckFailed(
+      const char* condition_arg, const std::source_location location_arg = std::source_location::current()
+    )
+        : condition(condition_arg)
+        , location(location_arg)
+    {
+    }
+    CheckFailed(const CheckFailed&) = delete;
+    CheckFailed& operator=(const CheckFailed&) = delete;
+    [[noreturn]] ~CheckFailed()
+    {
+        meadow_check_failed_handler(condition, location);
+    }
+    template<class T>
+    CheckFailed& operator<<(const T&) noexcept
+    {
+        return *this;
+    }
+
+private:
+    const char* condition;
+    std::source_location location;
+};
+  #ifdef _MSC_VER
+    #pragma warning(pop)
+  #endif
+} // namespace detail
+
+  // `if (...) {} else ...` instead of `do {...} while (0)`, so `<< message` can follow. The `else` is already taken,
+  // so `if (x) CHECK(y); else ...` still binds the user's `else` to the user's `if`.
+  #define CHECK(COND) \
+      if (COND) {     \
+      } else          \
+          ::detail::CheckFailed(#COND)
   #ifdef NDEBUG
-    #define CHECK(COND)                             \
-        do {                                        \
-            if (!(COND)) {                          \
-                meadow_check_failed_handler(#COND); \
-            }                                       \
-        } while (0)
+    #define DCHECK(COND)      \
+        if (true || (COND)) { \
+        } else                \
+            ::detail::CheckFailed(#COND)
   #else
-    #define CHECK(COND) assert(COND)
+    #define DCHECK(COND) CHECK(COND)
   #endif
 #endif
 
