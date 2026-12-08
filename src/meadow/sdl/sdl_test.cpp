@@ -335,7 +335,7 @@ TEST(sdl, properties)
     EXPECT_EQ(sdl_get_property_as_string(props, "pointer"), format("{}", static_cast<void*>(&x)));
     EXPECT_EQ(sdl_get_property_as_string(props, "string"), "hello");
     EXPECT_EQ(sdl_get_property_as_string(props, "number"), "-12345678901");
-    EXPECT_EQ(sdl_get_property_as_string(props, "float"), "1.500000");
+    EXPECT_EQ(sdl_get_property_as_string(props, "float"), "1.5"); // Shortest representation.
     EXPECT_EQ(sdl_get_property_as_string(props, "bool_true"), "true");
     EXPECT_EQ(sdl_get_property_as_string(props, "bool_false"), "false");
   #if GTEST_HAS_DEATH_TEST

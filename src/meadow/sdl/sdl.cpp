@@ -164,9 +164,10 @@ string sdl_get_property_as_string(SDL_PropertiesID props, const char* name)
     case SDL_PROPERTY_TYPE_STRING:
         return SDL_GetStringProperty(props, name, "<ERROR>");
     case SDL_PROPERTY_TYPE_NUMBER:
-        return std::to_string(SDL_GetNumberProperty(props, name, INT64_MIN));
+        return format("{}", SDL_GetNumberProperty(props, name, INT64_MIN));
     case SDL_PROPERTY_TYPE_FLOAT:
-        return std::to_string(SDL_GetFloatProperty(props, name, NAN));
+        // Not std::to_string: its float format differs between C++23 ("1.500000") and C++26 ("1.5").
+        return format("{}", SDL_GetFloatProperty(props, name, NAN));
     case SDL_PROPERTY_TYPE_BOOLEAN:
         return SDL_GetBooleanProperty(props, name, false) ? "true" : "false";
     }
