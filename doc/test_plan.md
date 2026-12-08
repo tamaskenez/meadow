@@ -133,7 +133,7 @@ depends on. Writing tests in this order means each test only relies on construct
 | 107 | `detail::sign_of_twice_abs_remainder_minus_abs_divisor` | function template | `math.h` | — | ✅ Done (via 109) |
 | 108 | `detail::HalfRounding` | enum | `math.h` | — | ✅ Done (via 109) |
 | 109 | `detail::divide_and_round_to_nearest` | function template | `math.h` | 107, 108 | ✅ Done (via 111, 112) |
-| 110 | `divide_and_floor` | function template | `math.h` | 106 | ✅ Done: `math.divide_and_floor`, `math.integer_division_*` |
+| 110 | `divide_and_floor`, `divide_and_ceil` | function templates | `math.h` | 106 | ✅ Done: `math.divide_and_floor`, `math.divide_and_ceil`, `math.integer_division_*` |
 | 111 | `divide_and_round_upwards` | function template | `math.h` | 106, 109 | ✅ Done: `math.divide_and_round_upwards`, `math.integer_division_*` |
 | 112 | `divide_and_round_away` | function template | `math.h` | 106, 109 | ✅ Done: `math.divide_and_round_away`, `math.integer_division_*` |
 | 113 | `in_cc_range` | function template | `math.h` | — | ✅ Done: `math.in_cc_co_oo_range`, `math.in_range_mixed_signedness`, `math.in_range_invalid_range_asserts` (fixed: mixed-signedness integers compared by value via `detail::range_less[_equal]`) |

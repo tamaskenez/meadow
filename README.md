@@ -106,8 +106,8 @@ The foundation the rest of the library is written with.
 
 ### Math: `math.h`
 
-- Integer division with a chosen rounding: `divide_and_floor`, `divide_and_round_upwards`, `divide_and_round_away`;
-  `modulo` (in `[0, y)`, also for negative `x`); `is_even`, `is_odd`, `sgn`, `square`.
+- Integer division with a chosen rounding: `divide_and_floor`, `divide_and_ceil`, `divide_and_round_upwards`,
+  `divide_and_round_away`; `modulo` (in `[0, y)`, also for negative `x`); `is_even`, `is_odd`, `sgn`, `square`.
 - Ranges and comparisons: `in_cc_range`, `in_co_range`, `in_oo_range`, `equal_epsilon` (scalars and spans),
   `round_to_digits`, `minus_round`, `floor_frac`, `ifloor_frac`.
 - `regspace(begin, step, end)`: like MATLAB's `begin:step:end`, robust to rounding at the end.

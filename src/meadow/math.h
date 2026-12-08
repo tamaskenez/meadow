@@ -181,6 +181,25 @@ constexpr auto divide_and_floor(X x, Y y) -> decltype(x / y)
     return q;
 }
 
+// Integer division, rounding towards positive infinity, even in the case of negative dividends.
+// The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
+template<class X, class Y>
+    requires detail::integrals_of_same_signedness<X, Y>
+constexpr auto divide_and_ceil(X x, Y y) -> decltype(x / y)
+{
+    using T = decltype(x / y);
+    assert(y != 0);
+    const T q = T(x) / T(y);
+    const T r = T(x) % T(y);
+    // The quotient is positive (or a positive fraction truncated to zero) if r and y have the same sign. With r != 0,
+    // |y| >= 2, so q + 1 can't overflow.
+    bool positive_quotient = r != 0;
+    if constexpr (std::is_signed_v<T>) {
+        positive_quotient = positive_quotient && ((r < 0) == (y < 0));
+    }
+    return positive_quotient ? T(q + 1) : q;
+}
+
 // Integer division, rounding to nearest, half is rounded towards positive infinity.
 // The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
 template<class X, class Y>

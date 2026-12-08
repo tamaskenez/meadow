@@ -409,6 +409,37 @@ TEST(math, divide_and_floor)
     }
 }
 
+TEST(math, divide_and_ceil)
+{
+    EXPECT_EQ(divide_and_ceil(7, 2), 4);
+    EXPECT_EQ(divide_and_ceil(-7, 2), -3);
+    EXPECT_EQ(divide_and_ceil(7, -2), -3);
+    EXPECT_EQ(divide_and_ceil(-7, -2), 4);
+    EXPECT_EQ(divide_and_ceil(1, 9), 1);
+    EXPECT_EQ(divide_and_ceil(-1, 9), 0);
+    for (int i = -9; i <= 9; ++i) {
+        for (int j = -9; j <= 9; ++j) {
+            if (j == 0) {
+                continue;
+            }
+            EXPECT_EQ(divide_and_ceil(i, j), iceil<int>(ifcast<double>(i) / ifcast<double>(j)))
+              << format("{} / {}", i, j);
+        }
+    }
+    // Extremes, no overflow.
+    constexpr auto imax = std::numeric_limits<int>::max();
+    constexpr auto imin = std::numeric_limits<int>::min();
+    EXPECT_EQ(divide_and_ceil(imax, 2), imax / 2 + 1);
+    EXPECT_EQ(divide_and_ceil(imin, 2), imin / 2);
+    EXPECT_EQ(divide_and_ceil(imin + 1, 2), imin / 2 + 1);
+    EXPECT_EQ(divide_and_ceil(imax, imax), 1);
+    EXPECT_EQ(divide_and_ceil(imin, imin), 1);
+    EXPECT_EQ(divide_and_ceil(imax, imin), 0);
+    EXPECT_EQ(divide_and_ceil(imin, imax), -1);
+    EXPECT_EQ(divide_and_ceil(imin, -2), -(imin / 2));
+    EXPECT_EQ(divide_and_ceil(imax, -1), -imax);
+}
+
 TEST(math, divide_and_round_upwards)
 {
     EXPECT_EQ(divide_and_round_upwards(10, 4), 3);
@@ -447,6 +478,9 @@ template<class X, class Y>
 concept can_divide_and_floor = requires(X x, Y y) { divide_and_floor(x, y); };
 
 template<class X, class Y>
+concept can_divide_and_ceil = requires(X x, Y y) { divide_and_ceil(x, y); };
+
+template<class X, class Y>
 concept can_divide_and_round_upwards = requires(X x, Y y) { divide_and_round_upwards(x, y); };
 
 template<class X, class Y>
@@ -457,6 +491,8 @@ TEST(math, integer_division_signedness_and_types)
 {
     static_assert(!can_divide_and_floor<int, unsigned>);
     static_assert(!can_divide_and_floor<unsigned, int>);
+    static_assert(!can_divide_and_ceil<int, unsigned>);
+    static_assert(!can_divide_and_ceil<unsigned, int>);
     static_assert(!can_divide_and_round_upwards<int, unsigned>);
     static_assert(!can_divide_and_round_away<long long, unsigned>);
     static_assert(can_divide_and_floor<short, long long>);
@@ -464,11 +500,14 @@ TEST(math, integer_division_signedness_and_types)
 
     static_assert(std::is_same_v<decltype(divide_and_floor(short(-7), 2LL)), long long>);
     EXPECT_EQ(divide_and_floor(short(-7), 2LL), -4LL);
+    static_assert(std::is_same_v<decltype(divide_and_ceil(short(-7), 2LL)), long long>);
+    EXPECT_EQ(divide_and_ceil(short(-7), 2LL), -3LL);
     EXPECT_EQ(divide_and_round_away(short(-7), 2LL), -4LL);
     EXPECT_EQ(divide_and_round_upwards(short(-7), 2LL), -3LL);
 
     // Usable in constant expressions.
     static_assert(divide_and_floor(-7, 2) == -4);
+    static_assert(divide_and_ceil(-7, 2) == -3);
     static_assert(divide_and_round_upwards(-7, 2) == -3);
     static_assert(divide_and_round_away(-7, 2) == -4);
 }
@@ -479,12 +518,17 @@ TEST(math, integer_division_unsigned)
         for (unsigned j = 1; j <= 9; ++j) {
             const double d = ifcast<double>(i) / ifcast<double>(j);
             EXPECT_EQ(divide_and_floor(i, j), ifloor<unsigned>(d));
+            EXPECT_EQ(divide_and_ceil(i, j), iceil<unsigned>(d));
             EXPECT_EQ(divide_and_round_upwards(i, j), ifloor<unsigned>(d + 0.5));
             EXPECT_EQ(divide_and_round_away(i, j), iround<unsigned>(d));
         }
     }
     constexpr auto umax = std::numeric_limits<unsigned>::max();
     EXPECT_EQ(divide_and_floor(umax, 2u), 2147483647u);
+    EXPECT_EQ(divide_and_ceil(umax, 2u), 2147483648u);
+    EXPECT_EQ(divide_and_ceil(umax, umax), 1u);
+    EXPECT_EQ(divide_and_ceil(1u, umax), 1u);
+    EXPECT_EQ(divide_and_ceil(0u, umax), 0u);
     EXPECT_EQ(divide_and_round_upwards(umax, 2u), 2147483648u);
     EXPECT_EQ(divide_and_round_away(umax, 2u), 2147483648u);
     EXPECT_EQ(divide_and_round_away(umax, umax), 1u);
