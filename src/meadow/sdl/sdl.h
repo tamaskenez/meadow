@@ -1,7 +1,5 @@
 #pragma once
 
-#pragma once
-
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_pixels.h>
@@ -15,7 +13,9 @@
 
 #include <any>
 #include <chrono>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <type_traits>

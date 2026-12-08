@@ -3,8 +3,10 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <random>
+#include <tuple>
 
 using iosr::statistics::HyndmanFanMethodType;
 
@@ -245,3 +247,171 @@ TEST(quantile_lod, optimized_range_tiles_equal_whole)
         }
     }
 }
+
+TEST(quantile_lod, reference_weighted_window_equals_quantile)
+{
+    // Each column is iosr::statistics::quantile of the zero padded window around samples[i * step].
+    const vector<float> samples = {5, -2, 7, 1, 0.5f, 3, -4, 6, 2, 8, 1.5f};
+    const vector<float> p = {0, 0.2f, 0.5f, 0.8f, 1};
+    const vector<float> w = {0.1f, 0.5f, 1, 0.7f, 0.2f};
+    const int lod_level = 1;
+    const auto method = HyndmanFanMethodType::R8;
+    const auto result = compute_quantile_lod_reference(samples, lod_level, p, w, method);
+    const size_t R = (samples.size() + 1) / 2;
+    ASSERT_EQ(result.size(), R * p.size());
+    for (size_t i = 0; i < R; ++i) {
+        vector<float> window;
+        for (ptrdiff_t k = -2; k <= 2; ++k) {
+            const auto ix = ptrdiff_t(2 * i) + k;
+            window.push_back(0 <= ix && size_t(ix) < samples.size() ? samples[size_t(ix)] : 0.0f);
+        }
+        const auto q = iosr::statistics::quantile(window, p, method, w);
+        for (size_t m = 0; m < p.size(); ++m) {
+            EXPECT_EQ(result[i * p.size() + m], q[m]) << "i = " << i << ", m = " << m;
+        }
+    }
+}
+
+TEST(quantile_lod, empty_inputs)
+{
+    const vector<float> no_samples;
+    const vector<float> samples = {1, 2, 3};
+    const vector<float> p = {0, 0.5f, 1};
+    const vector<float> no_p;
+    const vector<float> w = {1, 1, 1};
+    const auto method = HyndmanFanMethodType::R7;
+    // No samples: R = 0.
+    EXPECT_TRUE(compute_quantile_lod_reference(no_samples, 2, p, w, method).empty());
+    EXPECT_TRUE(compute_quantile_lod_reference(no_samples, 2, p, 3, method).empty());
+    EXPECT_TRUE(compute_quantile_lod_optimized(no_samples, 2, p, w, method).empty());
+    EXPECT_TRUE(compute_quantile_lod_decimated(no_samples, 2, p, w, method, 1).empty());
+    // No quantiles: Q = 0.
+    EXPECT_TRUE(compute_quantile_lod_reference(samples, 0, no_p, w, method).empty());
+    EXPECT_TRUE(compute_quantile_lod_optimized(samples, 0, no_p, w, method).empty());
+    // A step larger than the input: a single window around samples[0].
+    EXPECT_EQ(compute_quantile_lod_optimized(samples, 10, p, w, method), (vector<float>{0, 1, 2}));
+    EXPECT_EQ(compute_quantile_lod_reference(samples, 10, p, w, method), (vector<float>{0, 1, 2}));
+}
+
+TEST(quantile_lod, optimized_with_zero_weights_equals_reference)
+{
+    // Zero weights (inside and at the ends of the window) don't move the cumulative weights.
+    std::mt19937 rng(13);
+    std::normal_distribution<float> normal;
+    vector<float> samples(500);
+    for (auto& s : samples) {
+        s = normal(rng);
+    }
+    const vector<float> p = {0, 0.05f, 0.25f, 0.5f, 0.75f, 0.95f, 1};
+    const vector<vector<float>> weight_sets = {
+      {0, 1, 0, 1, 0},
+      {0, 0, 1, 0.5f, 0.25f, 0, 0},
+      {1, 0, 0, 0, 0, 0, 1},
+      {0, 0, 0, 2, 0, 0, 0},
+    };
+    for (const auto& w : weight_sets) {
+        for (int lod_level : {0, 1, 3}) {
+            for (int method = 0; method < 3; ++method) {
+                const auto ref = compute_quantile_lod_reference(samples, lod_level, p, w, HyndmanFanMethodType(method));
+                const auto opt = compute_quantile_lod_optimized(samples, lod_level, p, w, HyndmanFanMethodType(method));
+                ASSERT_EQ(opt.size(), ref.size());
+                for (size_t k = 0; k < ref.size(); ++k) {
+                    ASSERT_NEAR(opt[k], ref[k], 1e-5f * (1 + std::abs(ref[k])))
+                      << "W = " << w.size() << ", lod_level = " << lod_level << ", method = " << method
+                      << ", k = " << k;
+                }
+            }
+        }
+    }
+}
+
+TEST(quantile_lod, optimized_infinities_and_extremes)
+{
+    // The radix key orders the whole float range, including infinities and denormals.
+    const float finite_specials[] = {
+      std::numeric_limits<float>::max(),
+      std::numeric_limits<float>::lowest(),
+      std::numeric_limits<float>::denorm_min(),
+      -std::numeric_limits<float>::denorm_min(),
+      -0.0f,
+      1e-30f,
+      -1e30f,
+    };
+    std::mt19937 rng(17);
+    for (const bool with_infinities : {false, true}) {
+        vector<float> specials(std::begin(finite_specials), std::end(finite_specials));
+        if (with_infinities) {
+            specials.push_back(std::numeric_limits<float>::infinity());
+            specials.push_back(-std::numeric_limits<float>::infinity());
+        }
+        std::uniform_int_distribution<size_t> pick(0, specials.size() - 1);
+        vector<float> samples;
+        for (int k = 0; k < 2000; ++k) {
+            samples.push_back(specials[pick(rng)]);
+        }
+        // With infinities only the min and max are compared: the interpolation between infinities is NaN in the
+        // reference, while the optimized one may pick the sample directly (the samples are only required to be
+        // NaN-free). With R8 they are pure min/max.
+        const auto p = with_infinities ? vector<float>{0, 1} : vector<float>{0, 0.1f, 0.5f, 0.9f, 1};
+        for (size_t W : {9u, 65u, 200u}) {
+            const vector<float> w(W, 1.0f);
+            const auto ref = compute_quantile_lod_reference(samples, 2, p, w, HyndmanFanMethodType::R8);
+            const auto opt = compute_quantile_lod_optimized(samples, 2, p, w, HyndmanFanMethodType::R8);
+            ASSERT_EQ(opt.size(), ref.size());
+            for (size_t k = 0; k < ref.size(); ++k) {
+                ASSERT_NEAR(opt[k], ref[k], 1e-4f * std::abs(ref[k]))
+                  << "with_infinities = " << with_infinities << ", W = " << W << ", k = " << k;
+            }
+        }
+    }
+}
+
+TEST(quantile_lod, decimated_constant_signal)
+{
+    // Every pick of a constant signal is the constant, so only the zero padding at the ends can change the result.
+    const vector<float> samples(10'000, 2.5f);
+    const vector<float> p = {0.25f, 0.5f, 0.75f};
+    const int lod_level = 6;
+    const auto w = hann(127);
+    const size_t step = size_t(1) << lod_level;
+    for (int decimation_level : {1, 2, 4, 6}) {
+        const auto dec =
+          compute_quantile_lod_decimated(samples, lod_level, p, w, HyndmanFanMethodType::R8, decimation_level);
+        const size_t R = (samples.size() + step - 1) / step;
+        ASSERT_EQ(dec.size(), R * p.size());
+        for (size_t i = 1; i + 1 < R; ++i) {
+            for (size_t m = 0; m < p.size(); ++m) {
+                ASSERT_EQ(dec[i * p.size() + m], 2.5f) << "decimation_level = " << decimation_level << ", i = " << i;
+            }
+        }
+    }
+}
+
+#if GTEST_HAS_DEATH_TEST
+TEST(quantile_lod_DeathTest, invalid_arguments)
+{
+    const vector<float> samples = {1, 2, 3, 4};
+    const vector<float> p = {0.5f};
+    const vector<float> w = {1, 1, 1};
+    const vector<float> no_w;
+    const vector<float> zero_w = {0, 0, 0};
+    const auto method = HyndmanFanMethodType::R7;
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_reference(samples, -1, p, w, method), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_reference(samples, 63, p, w, method), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_reference(samples, 0, p, no_w, method), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_reference(samples, 0, p, size_t(0), method), "");
+
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, -1, p, w, method), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, 0, p, no_w, method), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, 0, p, zero_w, method), "");
+    const vector<float> bad_p = {1.5f};
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, 0, bad_p, w, method), "");
+    // 0 <= i_begin <= i_end <= R, R = 4.
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, 0, p, w, method, 3, 2), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_optimized(samples, 0, p, w, method, 0, 5), "");
+
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_decimated(samples, 1, p, w, method, 2), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_decimated(samples, 1, p, w, method, -1), "");
+    EXPECT_DEATH(std::ignore = compute_quantile_lod_decimated(samples, 1, p, no_w, method, 1), "");
+}
+#endif

@@ -216,24 +216,24 @@ depends on. Writing tests in this order means each test only relies on construct
 
 | # | Construct | Kind | Where | Depends on | Existing tests |
 |---|-----------|------|-------|------------|----------------|
-| 183 | `compute_quantile_lod_reference_impl` *(internal)* | function | `dsp/quantile_lod.cpp` | 62, 182 | (via 184) |
-| 184 | `compute_quantile_lod_reference` (weights, unweighted_length overloads) | functions | `dsp/quantile_lod.h` / `.cpp` | 62, 183 | `quantile_lod.reference`, `quantile_lod.reference_even_window`, `quantile_lod.reference_lod0` |
-| 185 | `Item`, `item_less`, `radix_key` *(internal)* | struct / functions | `dsp/quantile_lod.cpp` | — | (via 186) |
-| 186 | `sort_items` (LSD radix sort, `std::sort` below 64) *(internal)* | function | `dsp/quantile_lod.cpp` | 185 | (via 187) |
-| 187 | `compute_quantile_lod_optimized(..., i_begin, i_end, max_threads)` (sliding window, multi-threaded) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 180, 186 | `quantile_lod.optimized_equals_reference*`, `quantile_lod.optimized_range_tiles_equal_whole` |
-| 188 | `compute_quantile_lod_optimized(...)` (whole range) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 187 | `quantile_lod.optimized_equals_reference*` |
-| 189 | `hash64` (SplitMix64) *(internal)* | function | `dsp/quantile_lod.cpp` | — | (via 190) |
-| 190 | `compute_quantile_lod_decimated` | function | `dsp/quantile_lod.h` / `.cpp` | 62, 110, 188, 189 | `quantile_lod.decimated_*` (3 tests) |
-| 191 | `k_flush_to_zero_threshold`, `k_max_lpf_freq_fs_ratio`, `flush_to_zero` *(internal)* | constants / function | `dsp/PowerFilterBank.cpp` | — | (via 196) |
-| 192 | `PowerFilterBank::AnalogSection`, `Section`, `Band` *(internal)* | nested structs | `dsp/PowerFilterBank.h` | — | (via 193) |
-| 193 | `PowerFilterBank` 5-arg constructor (no power low-pass); `num_bands`, `band_freqs`, `band_powers` | constructor / accessors | `dsp/PowerFilterBank.h` / `.cpp` | 51, 52, 62, 67, 70, 72, 192 | `PowerFilterBank.band_freqs` |
-| 194 | `PowerFilterBank` 7-arg constructor (with power low-pass) | constructor | `dsp/PowerFilterBank.h` / `.cpp` | 193 | `PowerFilterBank.sine_peaks_in_its_band*` |
-| 195 | `PowerFilterBank::Q_for_bands_per_octave` | static function | `dsp/PowerFilterBank.h` / `.cpp` | — | `PowerFilterBank.Q_for_bands_per_octave` |
-| 196 | `PowerFilterBank::reset`, `prepare_to_play` (`prepare_to_play` calls `reset`) | member functions | `dsp/PowerFilterBank.h` / `.cpp` | 51, 62, 192 | `PowerFilterBank.bands_near_nyquist_are_inactive` |
-| 197 | `PowerFilterBank::set_lanes`, `k_default_lanes`, `k_supported_lanes` | member function / constants | `dsp/PowerFilterBank.h` / `.cpp` | 62 | `PowerFilterBank.lanes_match_scalar` |
-| 198 | `PowerFilterBank::process_bands<NS, Lanes>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 71, 191, 192 | (via 200) |
-| 199 | `PowerFilterBank::process_block_with_num_sections<NS>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 197, 198 | (via 200) |
-| 200 | `PowerFilterBank::process_block` | member function | `dsp/PowerFilterBank.h` / `.cpp` | 196, 199 | `PowerFilterBank.response_at_center_and_band_edges`, `higher_order_is_more_selective`, `no_lpf_complex_exponential_has_constant_power`, ... |
+| 183 | `compute_quantile_lod_reference_impl` *(internal)* | function | `dsp/quantile_lod.cpp` | 62, 182 | ✅ Done (via 184) |
+| 184 | `compute_quantile_lod_reference` (weights, unweighted_length overloads) | functions | `dsp/quantile_lod.h` / `.cpp` | 62, 183 | ✅ Done: `quantile_lod.reference`, `reference_even_window`, `reference_lod0`, `reference_weighted_window_equals_quantile`, `empty_inputs`, `quantile_lod_DeathTest.invalid_arguments` |
+| 185 | `Item`, `item_less`, `radix_key` *(internal)* | struct / functions | `dsp/quantile_lod.cpp` | — | ✅ Done (via 186) |
+| 186 | `sort_items` (LSD radix sort, `std::sort` below 64) *(internal)* | function | `dsp/quantile_lod.cpp` | 185 | ✅ Done (via 187: `optimized_equals_reference_large` (radix sort, -0), `optimized_infinities_and_extremes` (±inf, ±max, denormals)) |
+| 187 | `compute_quantile_lod_optimized(..., i_begin, i_end, max_threads)` (sliding window, multi-threaded) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 180, 186 | ✅ Done: `quantile_lod.optimized_equals_reference*`, `optimized_range_tiles_equal_whole`, `optimized_with_zero_weights_equals_reference`, `optimized_infinities_and_extremes`, `quantile_lod_DeathTest.invalid_arguments` |
+| 188 | `compute_quantile_lod_optimized(...)` (whole range) | function | `dsp/quantile_lod.h` / `.cpp` | 62, 187 | ✅ Done: `quantile_lod.optimized_equals_reference*`, `empty_inputs` |
+| 189 | `hash64` (SplitMix64) *(internal)* | function | `dsp/quantile_lod.cpp` | — | ✅ Done (via 190) |
+| 190 | `compute_quantile_lod_decimated` | function | `dsp/quantile_lod.h` / `.cpp` | 62, 110, 188, 189 | ✅ Done: `quantile_lod.decimated_*` (4 tests), `empty_inputs`, `quantile_lod_DeathTest.invalid_arguments` |
+| 191 | `k_flush_to_zero_threshold`, `k_max_lpf_freq_fs_ratio`, `flush_to_zero` *(internal)* | constants / function | `dsp/PowerFilterBank.cpp` | — | ✅ Done (via `PowerFilterBank.silence_flushes_to_zero`) |
+| 192 | `PowerFilterBank::AnalogSection`, `Section`, `Band` *(internal)* | nested structs | `dsp/PowerFilterBank.h` | — | ✅ Done (via 193) |
+| 193 | `PowerFilterBank` 5-arg constructor (no power low-pass); `num_bands`, `band_freqs`, `band_powers` | constructor / accessors | `dsp/PowerFilterBank.h` / `.cpp` | 51, 52, 62, 67, 70, 72, 192 | ✅ Done: `PowerFilterBank.band_freqs`, `single_band_and_initial_powers`, `PowerFilterBankDeathTest.invalid_arguments` |
+| 194 | `PowerFilterBank` 7-arg constructor (with power low-pass) | constructor | `dsp/PowerFilterBank.h` / `.cpp` | 193 | ✅ Done: `PowerFilterBank.sine_peaks_in_its_band*`, `lpf_smooths_power`, `PowerFilterBankDeathTest.invalid_arguments` |
+| 195 | `PowerFilterBank::Q_for_bands_per_octave` | static function | `dsp/PowerFilterBank.h` / `.cpp` | — | ✅ Done: `PowerFilterBank.Q_for_bands_per_octave`, `Q_for_bands_per_octave_band_edges` |
+| 196 | `PowerFilterBank::reset`, `prepare_to_play` (`prepare_to_play` calls `reset`) | member functions | `dsp/PowerFilterBank.h` / `.cpp` | 51, 62, 192 | ✅ Done: `PowerFilterBank.bands_near_nyquist_are_inactive`, `block_size_invariance_and_reset`, `prepare_to_play_with_other_sample_rate`, `PowerFilterBankDeathTest.invalid_arguments` |
+| 197 | `PowerFilterBank::set_lanes`, `k_default_lanes`, `k_supported_lanes` | member function / constants | `dsp/PowerFilterBank.h` / `.cpp` | 62 | ✅ Done: `PowerFilterBank.lanes_match_scalar`, `PowerFilterBankDeathTest.invalid_arguments` |
+| 198 | `PowerFilterBank::process_bands<NS, Lanes>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 71, 191, 192 | ✅ Done (via 200) |
+| 199 | `PowerFilterBank::process_block_with_num_sections<NS>` *(internal)* | member function template | `dsp/PowerFilterBank.cpp` | 197, 198 | ✅ Done (via 200) |
+| 200 | `PowerFilterBank::process_block` | member function | `dsp/PowerFilterBank.h` / `.cpp` | 196, 199 | ✅ Done: `PowerFilterBank.response_at_center_and_band_edges`, `higher_order_is_more_selective`, `no_lpf_complex_exponential_has_constant_power`, `block_size_invariance_and_reset` (also empty blocks), `all_instantiations_agree`, `PowerFilterBankDeathTest.process_block_before_prepare_to_play_asserts` |
 | 201 | `last_created_rse` | global variable | `rse/ReactiveStateEngine.h` / `.cpp` | — | (via 203) |
 | 202 | `rse::Timestamp` | alias | `rse/ReactiveStateEngine.h` | — | — |
 | 203 | `rse::NodeBase` (constructor; `add_downstream_node`, `remove_downstream_node`, `set_timestamp_and_mark_downstream_nodes_out_of_date`) and `rse::ComputedNodeBase` (`register_out_of_date_observer`, `mark_this_and_downstream_nodes_out_of_date`, `call_out_of_date_observer`): mutually recursive, test together | classes | `rse/ReactiveStateEngine.h` / `.cpp` | 15, 54, 62, 201, 202 | (via 208) |
@@ -244,21 +244,21 @@ depends on. Writing tests in this order means each test only relies on construct
 | 208 | `ReactiveStateEngine` public API: constructor/destructor, `register_updater` (×2), `register_modifier` (×2), `register_version`, `update_if_needed`, `get` (×2), `get_timestamp`, `update_if_needed_get_timestamp`, `mark_all_computed_nodes_out_of_date`, `set`, `set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` | class | `rse/ReactiveStateEngine.h` / `.cpp` | 201, 207 | `ReactiveStateEngine.*` (8 tests), `ReactiveStateEngineDeathTest.*` (5 tests) |
 | 209 | `rse::Computed<V>` (`register_updater`, `register_modifier`, `register_version`, `update_if_needed`, `get`, `update_if_needed_get_timestamp`): forwards to 208 | class template | `rse/ReactiveStateEngine.h` | 203, 208 | `ReactiveStateEngine.*` |
 | 210 | `rse::Value<V>` (`get`, `get_timestamp`, `set`, `set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back`): forwards to 208 | class template | `rse/ReactiveStateEngine.h` | 203, 208 | `ReactiveStateEngine.*` (`get`/`set` only) |
-| 211 | `sdl_unique_ptr<T>` + deduction guide; `DEFINE_SDL_UNIQUE_PTR` (#undef'd) generating `*_Deleter` and specializations for `SDL_Window`, `SDL_Renderer`, `SDL_Texture`, `SDL_Surface`, `SDL_Palette`, `SDL_GPUDevice`, `SDL_AudioStream` (+ `MIX_Mixer`, `MIX_Audio`, `MIX_Track`, `MIX_AudioDecoder` with SDL_mixer) | class template / macro | `sdl/sdl.h` | — | — |
-| 212 | `detail::check_sdl_handle_failure` | function | `sdl/sdl.h` / `.cpp` | 52 | (via 213) |
-| 213 | `check_sdl` | function template | `sdl/sdl.h` | 212 | — |
-| 214 | `CHECK_SDL`, `EXPECT_SDL` | macros | `sdl/sdl.h` | 213 | — |
-| 215 | `get_user_event_type_any` | function | `sdl/sdl.h` / `.cpp` | 214 | — |
-| 216 | `detail::push_sdl_user_event_any(std::any*)` | function | `sdl/sdl.h` / `.cpp` | 215 | (via 217) |
-| 217 | `push_sdl_user_event_any(T&&)` | function template | `sdl/sdl.h` | 216 | — |
-| 218 | `sdl_user_event_cast` | function | `sdl/sdl.h` / `.cpp` | — | — |
-| 219 | `sdl_event_cast<T>`; `DEFINE_SDL_EVENT_CAST_1`, `_2`, `_3`, `_FROM_TO` generating specializations for `SDL_QuitEvent`, `SDL_MouseMotionEvent`, `SDL_KeyboardEvent`, `SDL_MouseButtonEvent`, `SDL_TouchFingerEvent`, `SDL_WindowEvent` | function template / macros | `sdl/sdl.h` / `.cpp` | — | — |
-| 220 | `sdl_get_event_description` | function | `sdl/sdl.h` / `.cpp` | 70 | — |
-| 221 | `sdl_get_render_drivers` | function | `sdl/sdl.h` / `.cpp` | 62 | — |
-| 222 | `sdl_enumerate_properties_callback` *(internal)*, `sdl_enumerate_properties` | functions | `sdl/sdl.h` / `.cpp` | 214 | — |
-| 223 | `sdl_get_property_as_string` | function | `sdl/sdl.h` / `.cpp` | 52 | — |
-| 224 | `get_extensions_for_mix_decoders` (SDL_mixer only) | function | `sdl/sdl.h` / `.cpp` | 51, 214 | — |
-| 225 | `k_sdl_gpu_shader_formats` *(internal)*, `get_sdl_renderer_info` | constant / function | `sdl/sdl.h` / `.cpp` | 50, 52, 214, 222, 223 | — |
+| 211 | `sdl_unique_ptr<T>` + deduction guide; `DEFINE_SDL_UNIQUE_PTR` (#undef'd) generating `*_Deleter` and specializations for `SDL_Window`, `SDL_Renderer`, `SDL_Texture`, `SDL_Surface`, `SDL_Palette`, `SDL_GPUDevice`, `SDL_AudioStream` (+ `MIX_Mixer`, `MIX_Audio`, `MIX_Track`, `MIX_AudioDecoder` with SDL_mixer) | class template / macro | `sdl/sdl.h` | — | ✅ Done: `sdl_unique_ptr_traits` static_asserts (all types: explicit, move-only, deduction guide, pointer-sized), `sdl_unique_ptr.default_is_empty`, `destroys_surface_and_palette` (via refcounts, also move/reset/release), `renderer_texture_audio_stream` |
+| 212 | `detail::check_sdl_handle_failure` | function | `sdl/sdl.h` / `.cpp` | 52 | ✅ Done (via 213) |
+| 213 | `check_sdl` | function template | `sdl/sdl.h` | 212 | ✅ Done: `sdl.check_sdl_success_returns_the_result`, `sdlDeathTest.check_sdl_failure_terminates`, `expect_sdl_failure_asserts_in_debug` / `sdl.expect_sdl_failure_returns_the_result_in_release` |
+| 214 | `CHECK_SDL`, `EXPECT_SDL` | macros | `sdl/sdl.h` | 213 | ✅ Done (via 213) |
+| 215 | `get_user_event_type_any` | function | `sdl/sdl.h` / `.cpp` | 214 | ✅ Done: `sdl.get_user_event_type_any` |
+| 216 | `detail::push_sdl_user_event_any(std::any*)` | function | `sdl/sdl.h` / `.cpp` | 215 | ✅ Done (via 217) |
+| 217 | `push_sdl_user_event_any(T&&)` | function template | `sdl/sdl.h` | 216 | ✅ Done: `sdl.push_sdl_user_event_any` |
+| 218 | `sdl_user_event_cast` | function | `sdl/sdl.h` / `.cpp` | — | ✅ Done: `sdl.sdl_user_event_cast` |
+| 219 | `sdl_event_cast<T>`; `DEFINE_SDL_EVENT_CAST_1`, `_2`, `_3`, `_FROM_TO` generating specializations for `SDL_QuitEvent`, `SDL_MouseMotionEvent`, `SDL_KeyboardEvent`, `SDL_MouseButtonEvent`, `SDL_TouchFingerEvent`, `SDL_WindowEvent` | function template / macros | `sdl/sdl.h` / `.cpp` | — | ✅ Done: `sdl.sdl_event_cast` |
+| 220 | `sdl_get_event_description` | function | `sdl/sdl.h` / `.cpp` | 70 | ✅ Done: `sdl.sdl_get_event_description` (fixed: the last character was cut off) |
+| 221 | `sdl_get_render_drivers` | function | `sdl/sdl.h` / `.cpp` | 62 | ✅ Done: `sdl.sdl_get_render_drivers` |
+| 222 | `sdl_enumerate_properties_callback` *(internal)*, `sdl_enumerate_properties` | functions | `sdl/sdl.h` / `.cpp` | 214 | ✅ Done: `sdl.properties` |
+| 223 | `sdl_get_property_as_string` | function | `sdl/sdl.h` / `.cpp` | 52 | ✅ Done: `sdl.properties` (all property types, invalid name dies) |
+| 224 | `get_extensions_for_mix_decoders` (SDL_mixer only) | function | `sdl/sdl.h` / `.cpp` | 51, 214 | ✅ Done: `sdl.get_extensions_for_mix_decoders` |
+| 225 | `k_sdl_gpu_shader_formats` *(internal)*, `get_sdl_renderer_info` | constant / function | `sdl/sdl.h` / `.cpp` | 50, 52, 214, 222, 223 | ✅ Done: `sdl.get_sdl_renderer_info_software` (software renderer, no GPU device) |
 
 ## Notes
 
@@ -275,8 +275,7 @@ depends on. Writing tests in this order means each test only relies on construct
   `in_oo_range` (113–115), `minus_round` (116), `equal_epsilon` (117, 118), `round_to_digits` (119).
 - **Layer 3:** `MatrixReader`, `save_ascii` (126, 129), `matlab::sum`, `matlab::operator/=` (134, 135), `blackman` (156),
   `gausswin` (158).
-- **Layer 4:** `Value::set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` (210), and all of
-  `sdl.h` (211–225, needs SDL; most of it needs an initialized video subsystem).
+- **Layer 4:** `Value::set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` (210).
 
 ### Issues noticed while building the inventory
 
@@ -297,6 +296,9 @@ Fixed:
   `music.midi_note_name_to_number_rejects_out_of_range`.
 - `conanfile.txt` no longer sets `sdl/*:metal=False`: that option only dropped the Metal framework from the SDL
   package's link interface while `libSDL3.a` still contained the Metal renderer, so linking SDL code on macOS failed.
+- `sdl_get_event_description` cut off the last character (`SDL_GetEventDescription` is like `snprintf`, it got a
+  buffer length without room for the terminating null). `sdl.h` had a duplicated `#pragma once` and used
+  `std::optional`/`uint32_t` without `<optional>`/`<cstdint>`.
 - `SaturatingRingVector` (`ring.h`): the first push wrote `vs[0]` of an empty vector (`push_head > vs.size()` was
   never true), and `emplace_back` only compiled with exactly one argument. Covered by the `ring.*` tests.
 - `sdl/sdl_main.h` included `"meadow/SDLApp.h"` instead of `"meadow/sdl/SDLApp.h"`.

@@ -115,12 +115,13 @@ DEFINE_SDL_EVENT_CAST_FROM_TO(SDL_WindowEvent, SDL_EVENT_WINDOW_FIRST, SDL_EVENT
 
 std::string sdl_get_event_description(SDL_Event* event)
 {
-    int n = SDL_GetEventDescription(event, nullptr, 0);
-    std::string s(iicast<size_t>(n) + 1, 0);
-    SDL_GetEventDescription(event, s.data(), n);
-    while (!s.empty() && s.back() == 0) {
-        s.pop_back();
+    // Like snprintf: returns the length without the terminating null, and writes at most buflen - 1 characters.
+    const int n = SDL_GetEventDescription(event, nullptr, 0);
+    if (n <= 0) {
+        return {};
     }
+    std::string s(iicast<size_t>(n), 0);
+    SDL_GetEventDescription(event, s.data(), n + 1); // std::string has room for the null after s.size() characters.
     return s;
 }
 
