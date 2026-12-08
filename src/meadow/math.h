@@ -480,3 +480,15 @@ constexpr double qlerp_asym(double a, double b, double t) noexcept
 {
     return a + t * (b - a);
 }
+
+// Quick midpoint: (a + b) / 2, without the range checks of std::midpoint, which makes it suitable for hot,
+// vectorizable loops.
+// - Correctly rounded and exactly symmetric, the same as std::midpoint for finite a, b with |a|, |b| <= max() / 2.
+// - Unlike std::midpoint, it overflows to ±inf if a + b does, and may lose precision if a + b is subnormal.
+// Floating point only: for integers (a + b) / 2 can overflow and rounds differently than std::midpoint.
+template<class T>
+    requires std::floating_point<T>
+constexpr T qmidpoint(T a, T b) noexcept
+{
+    return (a + b) / 2;
+}

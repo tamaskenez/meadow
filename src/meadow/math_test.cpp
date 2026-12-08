@@ -1131,3 +1131,44 @@ TEST(math, qlerp_asym)
     test_qlerp_asym<float>();
     test_qlerp_asym<double>();
 }
+
+namespace
+{
+template<class T>
+void test_qmidpoint()
+{
+    // Simple values.
+    EXPECT_EQ(qmidpoint(T(2), T(6)), T(4));
+    EXPECT_EQ(qmidpoint(T(6), T(2)), T(4));
+    EXPECT_EQ(qmidpoint(T(-3), T(3)), T(0));
+    EXPECT_EQ(qmidpoint(T(1), T(2)), T(1.5));
+    EXPECT_EQ(qmidpoint(T(5), T(5)), T(5));
+
+    // Bit-identical to std::midpoint in the normal range, and exactly symmetric.
+    for (auto [a, b] : random_ab_pairs<T>(10000)) {
+        EXPECT_EQ(qmidpoint(a, b), std::midpoint(a, b));
+        EXPECT_EQ(qmidpoint(a, b), qmidpoint(b, a));
+    }
+
+    // Documented limitation: overflows where std::midpoint doesn't.
+    constexpr auto max = std::numeric_limits<T>::max();
+    EXPECT_EQ(std::midpoint(max, max), max);
+    EXPECT_EQ(qmidpoint(max, max), std::numeric_limits<T>::infinity());
+    EXPECT_EQ(qmidpoint(max / 2, max / 2), max / 2); // Fine up to max / 2.
+}
+} // namespace
+
+TEST(math, qmidpoint_constexpr)
+{
+    static_assert(qmidpoint(2.0f, 6.0f) == 4.0f);
+    static_assert(qmidpoint(2.0, 6.0) == 4.0);
+    static_assert(std::is_same_v<decltype(qmidpoint(1.0f, 2.0f)), float>);
+    static_assert(std::is_same_v<decltype(qmidpoint(1.0, 2.0)), double>);
+}
+
+TEST(math, qmidpoint)
+{
+    test_qmidpoint<float>();
+    test_qmidpoint<double>();
+    test_qmidpoint<long double>();
+}
