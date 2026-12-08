@@ -14,7 +14,7 @@
 #include <vector>
 
 template<class T>
-constexpr auto square(T x)
+NODIS constexpr auto square(T x)
 {
     return x * x;
 }
@@ -29,7 +29,7 @@ constexpr auto square(T x)
 // For tiny `a` the solution will be unreliable, with a = 0 it will divide by zero and result will be {NAN, NAN} or
 // {±INF, NAN}
 
-std::pair<double, double> extremum_of_parabola(double ym1, double y0, double yp1);
+NODIS std::pair<double, double> extremum_of_parabola(double ym1, double y0, double yp1);
 
 #if MEADOW_HAS_EIGEN == 1
 // Fit a parabola through xs, ys and return the point where the derivative is zero.
@@ -39,21 +39,21 @@ std::pair<R, R> extremumOfParabola(std::span<const X> xs, std::span<const Y> ys)
 
 template<class T>
     requires std::integral<T>
-constexpr bool is_even(T x)
+NODIS constexpr bool is_even(T x)
 {
     return (x & 1) == 0;
 }
 
 template<class T>
     requires std::integral<T>
-constexpr bool is_odd(T x)
+NODIS constexpr bool is_odd(T x)
 {
     return (x & 1) == 1;
 }
 
 template<class T>
     requires std::floating_point<T>
-T sgn(T x)
+NODIS T sgn(T x)
 {
     switch (std::fpclassify(x)) {
     case FP_NAN:
@@ -66,14 +66,14 @@ T sgn(T x)
 
 template<class T>
     requires std::signed_integral<T>
-T sgn(T x)
+NODIS T sgn(T x)
 {
     return x > T(0) ? T(1) : x >> (sizeof(T) * 8 - 1);
 }
 
 template<class T>
     requires std::unsigned_integral<T>
-T sgn(T x)
+NODIS T sgn(T x)
 {
     return x > T(0) ? T(1) : T(0);
 }
@@ -81,7 +81,7 @@ T sgn(T x)
 // Negative x will be correctly handled, resulting in "modulo" not remainder. Undefined behavior if y <= 0.
 template<class T>
     requires std::floating_point<T>
-T modulo(T x, T y)
+NODIS T modulo(T x, T y)
 {
     assert(y > 0);
     return std::fmod(std::fmod(x, y) + y, y);
@@ -100,7 +100,7 @@ concept integrals_of_same_signedness =
 // The operands must have the same signedness.
 template<class X, class Y>
     requires detail::integrals_of_same_signedness<X, Y>
-constexpr auto modulo(X x, Y y) -> decltype(x % y)
+NODIS constexpr auto modulo(X x, Y y) -> decltype(x % y)
 {
     using T = decltype(x % y);
     assert(y > 0);
@@ -167,7 +167,7 @@ constexpr T divide_and_round_to_nearest(T x, T y)
 // The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
 template<class X, class Y>
     requires detail::integrals_of_same_signedness<X, Y>
-constexpr auto divide_and_floor(X x, Y y) -> decltype(x / y)
+NODIS constexpr auto divide_and_floor(X x, Y y) -> decltype(x / y)
 {
     using T = decltype(x / y);
     assert(y != 0);
@@ -185,7 +185,7 @@ constexpr auto divide_and_floor(X x, Y y) -> decltype(x / y)
 // The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
 template<class X, class Y>
     requires detail::integrals_of_same_signedness<X, Y>
-constexpr auto divide_and_ceil(X x, Y y) -> decltype(x / y)
+NODIS constexpr auto divide_and_ceil(X x, Y y) -> decltype(x / y)
 {
     using T = decltype(x / y);
     assert(y != 0);
@@ -204,7 +204,7 @@ constexpr auto divide_and_ceil(X x, Y y) -> decltype(x / y)
 // The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
 template<class X, class Y>
     requires detail::integrals_of_same_signedness<X, Y>
-constexpr auto divide_and_round_upwards(X x, Y y) -> decltype(x / y)
+NODIS constexpr auto divide_and_round_upwards(X x, Y y) -> decltype(x / y)
 {
     using T = decltype(x / y);
     return detail::divide_and_round_to_nearest<detail::HalfRounding::upwards>(T(x), T(y));
@@ -214,7 +214,7 @@ constexpr auto divide_and_round_upwards(X x, Y y) -> decltype(x / y)
 // The operands must have the same signedness. Precond: y != 0 and the result is representable (like for `x / y`).
 template<class X, class Y>
     requires detail::integrals_of_same_signedness<X, Y>
-constexpr auto divide_and_round_away(X x, Y y) -> decltype(x / y)
+NODIS constexpr auto divide_and_round_away(X x, Y y) -> decltype(x / y)
 {
     using T = decltype(x / y);
     return detail::divide_and_round_to_nearest<detail::HalfRounding::away_from_zero>(T(x), T(y));
@@ -253,7 +253,7 @@ constexpr bool range_less(const A& a, const B& b)
 
 // lo <= x <= hi. Precond: lo <= hi. Integers of any signedness can be mixed.
 template<class X, class L, class H>
-constexpr bool in_cc_range(const X& x, const L& lo, const H& hi)
+NODIS constexpr bool in_cc_range(const X& x, const L& lo, const H& hi)
 {
     if consteval {
         if (!detail::range_less_equal(lo, hi)) {
@@ -267,7 +267,7 @@ constexpr bool in_cc_range(const X& x, const L& lo, const H& hi)
 
 // lo <= x < hi. Precond: lo <= hi. Integers of any signedness can be mixed.
 template<class X, class L, class H>
-constexpr bool in_co_range(const X& x, const L& lo, const H& hi)
+NODIS constexpr bool in_co_range(const X& x, const L& lo, const H& hi)
 {
     assert(detail::range_less_equal(lo, hi));
     return detail::range_less_equal(lo, x) && detail::range_less(x, hi);
@@ -276,7 +276,7 @@ constexpr bool in_co_range(const X& x, const L& lo, const H& hi)
 // lo < x < hi. Precond: lo <= hi (lo == hi is allowed but the result is always false). Integers of any signedness can
 // be mixed.
 template<class X, class L, class H>
-constexpr bool in_oo_range(const X& x, const L& lo, const H& hi)
+NODIS constexpr bool in_oo_range(const X& x, const L& lo, const H& hi)
 {
     assert(detail::range_less_equal(lo, hi));
     return detail::range_less(lo, x) && detail::range_less(x, hi);
@@ -284,21 +284,21 @@ constexpr bool in_oo_range(const X& x, const L& lo, const H& hi)
 
 template<class T>
     requires std::floating_point<T>
-T minus_round(T x)
+NODIS T minus_round(T x)
 {
     return x - round(x);
 }
 
 template<class X>
     requires std::floating_point<X>
-constexpr bool equal_epsilon(X x, X y, X eps)
+NODIS constexpr bool equal_epsilon(X x, X y, X eps)
 {
     return in_cc_range(x - y, -eps, eps);
 }
 
 template<class X>
     requires std::floating_point<X>
-constexpr bool equal_epsilon(span<const X> x, span<const X> y, X eps)
+NODIS constexpr bool equal_epsilon(span<const X> x, span<const X> y, X eps)
 {
     if (x.size() != y.size()) {
         return false;
@@ -315,7 +315,7 @@ constexpr bool equal_epsilon(span<const X> x, span<const X> y, X eps)
 // If num_digits < 0, rounds to multiplies of pow(10, -num_digits).
 template<class F>
     requires std::floating_point<F>
-F round_to_digits(F x, int num_digits)
+NODIS F round_to_digits(F x, int num_digits)
 {
     const auto unit = pow(10.0, num_digits);
     return ffcast<F>(round(x * unit) / unit);
@@ -343,7 +343,7 @@ size_t regspace_num_steps(T begin, T step, T end)
 // Like MATLAB's begin:step:end, the elements are begin + i * step, clamped to end.
 template<class T>
     requires std::floating_point<T>
-std::vector<T> regspace(T begin, T step, T end)
+NODIS std::vector<T> regspace(T begin, T step, T end)
 {
     std::vector<T> result;
     if (step < T(0)) {
@@ -374,7 +374,7 @@ std::vector<T> regspace(T begin, T step, T end)
 
 template<class T>
     requires std::integral<T>
-std::vector<T> regspace(T begin, T step, T end)
+NODIS std::vector<T> regspace(T begin, T step, T end)
 {
     std::vector<T> result;
     if (step < T(0)) {
@@ -405,7 +405,7 @@ std::vector<T> regspace(T begin, T step, T end)
 
 template<class T>
     requires std::floating_point<T>
-pair<T, T> floor_frac(T x)
+NODIS pair<T, T> floor_frac(T x)
 {
     const auto integral = floor(x);
     return pair(integral, x - integral);
@@ -413,7 +413,7 @@ pair<T, T> floor_frac(T x)
 
 template<class I, class T>
     requires std::floating_point<T>
-pair<I, T> ifloor_frac(T x)
+NODIS pair<I, T> ifloor_frac(T x)
 {
     const auto integral = floor(x);
     return pair(detail::float_to_int_cast_core<I>(integral), x - integral);
@@ -464,19 +464,19 @@ private:
 // qlerp_asym: a + t * (b - a)
 // - Exact at t == 0, but for t == 1 it can be a few ulps away from b.
 // - Monotonic in t (if b - a doesn't overflow).
-constexpr float qlerp_sym(float a, float b, float t) noexcept
+NODIS constexpr float qlerp_sym(float a, float b, float t) noexcept
 {
     return (1.0f - t) * a + t * b;
 }
-constexpr double qlerp_sym(double a, double b, double t) noexcept
+NODIS constexpr double qlerp_sym(double a, double b, double t) noexcept
 {
     return (1.0 - t) * a + t * b;
 }
-constexpr float qlerp_asym(float a, float b, float t) noexcept
+NODIS constexpr float qlerp_asym(float a, float b, float t) noexcept
 {
     return a + t * (b - a);
 }
-constexpr double qlerp_asym(double a, double b, double t) noexcept
+NODIS constexpr double qlerp_asym(double a, double b, double t) noexcept
 {
     return a + t * (b - a);
 }
@@ -488,7 +488,7 @@ constexpr double qlerp_asym(double a, double b, double t) noexcept
 // Floating point only: for integers (a + b) / 2 can overflow and rounds differently than std::midpoint.
 template<class T>
     requires std::floating_point<T>
-constexpr T qmidpoint(T a, T b) noexcept
+NODIS constexpr T qmidpoint(T a, T b) noexcept
 {
     return (a + b) / 2;
 }
