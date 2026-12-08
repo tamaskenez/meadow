@@ -259,5 +259,5 @@ TEST(PowerFilterBank, DISABLED_playground_envelope)
         power_seq.push_back(pfb.band_powers()[0]);
     }
 
-    matlab::saveAscii("/tmp/pf.m", span(power_seq)).value();
+    matlab::save_ascii("/tmp/pf.m", span(power_seq)).value();
 }

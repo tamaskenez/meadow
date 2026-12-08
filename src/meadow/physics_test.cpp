@@ -119,11 +119,11 @@ static void test_physics_integrators_spring_mass(const double m, const double c,
         }
     }
 #if 0
-    EXPECT_TRUE(matlab::saveAscii("/tmp/ts", span(ts)));
-    EXPECT_TRUE(matlab::saveAscii("/tmp/xs", MatrixReader<double>(N, NI + 1, [&](size_t r_, size_t c_) {
+    EXPECT_TRUE(matlab::save_ascii("/tmp/ts", span(ts)));
+    EXPECT_TRUE(matlab::save_ascii("/tmp/xs", MatrixReader<double>(N, NI + 1, [&](size_t r_, size_t c_) {
                                       return xs[c_][r_];
                                   })));
-    EXPECT_TRUE(matlab::saveAscii("/tmp/vs", MatrixReader<double>(N, NI + 1, [&](size_t r_, size_t c_) {
+    EXPECT_TRUE(matlab::save_ascii("/tmp/vs", MatrixReader<double>(N, NI + 1, [&](size_t r_, size_t c_) {
                                       return vs[c_][r_];
                                   })));
 #endif

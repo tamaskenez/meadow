@@ -15,7 +15,7 @@ namespace matlab
 namespace detail
 {
 std::expected<void, std::string>
-saveAscii_core(const std::filesystem::path& path, const std::function<void(FILE* f)>& fn)
+save_ascii_core(const std::filesystem::path& path, const std::function<void(FILE* f)>& fn)
 {
     auto f_or = try_fopen(path.string().c_str(), "wt");
     if (!f_or) {

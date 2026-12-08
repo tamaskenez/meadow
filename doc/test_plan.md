@@ -156,8 +156,8 @@ depends on. Writing tests in this order means each test only relies on construct
 |---|-----------|------|-------|------------|----------------|
 | 126 | `MatrixReader<T>` | struct template | `matlab.h` | 54 | — |
 | 127 | `matlab::rad2deg`, `matlab::deg2rad` | function templates | `matlab.h` | 51 | `matlab.rad2deg`, `matlab.deg2rad` |
-| 128 | `matlab::detail::saveAscii_core` | function | `matlab.h` / `.cpp` | 20, 52, 62, 92 | (via 129) |
-| 129 | `matlab::saveAscii(path, span)`, `matlab::saveAscii(path, MatrixReader)` | function templates | `matlab.h` | 52, 126, 128 | — |
+| 128 | `matlab::detail::save_ascii_core` | function | `matlab.h` / `.cpp` | 20, 52, 62, 92 | (via 129) |
+| 129 | `matlab::save_ascii(path, span)`, `matlab::save_ascii(path, MatrixReader)` | function templates | `matlab.h` | 52, 126, 128 | — |
 | 130 | `matlab::mean<R>(xs)` | function template | `matlab.h` | 51, 62, 72 | `matlab.mean_int` |
 | 131 | `matlab::mean(xs)` (floating element type) | function template | `matlab.h` | 130 | `matlab.mean` |
 | 132 | `matlab::interp1` | function template | `matlab.h` | 51, 52 | `matlab.interp1` |
@@ -273,7 +273,7 @@ depends on. Writing tests in this order means each test only relies on construct
 - **Layer 2:** `read_file_to_string`, `write_string_to_file` (94, 95), `try_temp_directory_path` (96),
   `enum_cast_from_any_int`, `enum_cast_from_round_float` (97, 98), `square` (101), `in_cc_range`, `in_co_range`,
   `in_oo_range` (113–115), `minus_round` (116), `equal_epsilon` (117, 118), `round_to_digits` (119).
-- **Layer 3:** `MatrixReader`, `saveAscii` (126, 129), `matlab::sum`, `matlab::operator/=` (134, 135), `blackman` (156),
+- **Layer 3:** `MatrixReader`, `save_ascii` (126, 129), `matlab::sum`, `matlab::operator/=` (134, 135), `blackman` (156),
   `gausswin` (158).
 - **Layer 4:** `Value::set_as_different`, `exchange`, `mark_changed_get_ref`, `insert`, `push_back` (210), and all of
   `sdl.h` (211–225, needs SDL; most of it needs an initialized video subsystem).

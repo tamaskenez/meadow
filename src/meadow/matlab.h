@@ -46,14 +46,14 @@ constexpr auto deg2rad(T x)
 namespace detail
 {
 std::expected<void, std::string>
-saveAscii_core(const std::filesystem::path& path, const std::function<void(FILE* f)>& f);
+save_ascii_core(const std::filesystem::path& path, const std::function<void(FILE* f)>& f);
 }
 
 template<class T>
     requires std::integral<T> || std::floating_point<T>
-[[nodiscard]] std::expected<void, std::string> saveAscii(const std::filesystem::path& path, std::span<T> xs)
+[[nodiscard]] std::expected<void, std::string> save_ascii(const std::filesystem::path& path, std::span<T> xs)
 {
-    return detail::saveAscii_core(path, [&](FILE* f) {
+    return detail::save_ascii_core(path, [&](FILE* f) {
         for (auto x : xs) {
             println(f, "{}", x);
         }
@@ -62,9 +62,9 @@ template<class T>
 
 template<class T>
     requires std::integral<T> || std::floating_point<T>
-[[nodiscard]] std::expected<void, std::string> saveAscii(const char* path, const MatrixReader<T>& mr)
+[[nodiscard]] std::expected<void, std::string> save_ascii(const char* path, const MatrixReader<T>& mr)
 {
-    return detail::saveAscii_core(path, [&](FILE* f) {
+    return detail::save_ascii_core(path, [&](FILE* f) {
         for (size_t r = 0; r < mr.rows; ++r) {
             for (size_t c = 0; c < mr.cols; ++c) {
                 print(f, "{} ", mr.atFn(r, c));
