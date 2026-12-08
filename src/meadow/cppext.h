@@ -380,6 +380,12 @@ double div_dbl(X x, Y y)
     return static_cast<double>(x) / static_cast<double>(y);
 }
 
+template<class X, class Y>
+float div_flt(X x, Y y)
+{
+    return static_cast<float>(x) / static_cast<float>(y);
+}
+
 #if MEADOW_HAS_ABSL == 1
 template<class R>
 NODIS R TRY_OR_FAIL(std::expected<R, std::string> X)
