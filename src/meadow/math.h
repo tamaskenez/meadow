@@ -451,3 +451,32 @@ private:
     double min_sample = INFINITY;
     double max_sample = -INFINITY;
 };
+
+// Quick linear interpolation, without the branches of std::lerp, which makes them suitable for hot, vectorizable
+// loops. Both return a for t == 0 and extrapolate for t outside [0, 1]. Neither handles infinite arguments.
+//
+// qlerp_sym: (1 - t) * a + t * b
+// - Exact at both ends: returns a for t == 0 and b for t == 1.
+// - Not monotonic in t: the two terms are rounded separately, so the result can step backwards by an ulp or so.
+// - Not exactly symmetric: qlerp_sym(a, b, t) and qlerp_sym(b, a, 1 - t) can differ by an ulp, e.g. because the
+//   compiler may contract the expression into an FMA.
+//
+// qlerp_asym: a + t * (b - a)
+// - Exact at t == 0, but for t == 1 it can be a few ulps away from b.
+// - Monotonic in t (if b - a doesn't overflow).
+constexpr float qlerp_sym(float a, float b, float t) noexcept
+{
+    return (1.0f - t) * a + t * b;
+}
+constexpr double qlerp_sym(double a, double b, double t) noexcept
+{
+    return (1.0 - t) * a + t * b;
+}
+constexpr float qlerp_asym(float a, float b, float t) noexcept
+{
+    return a + t * (b - a);
+}
+constexpr double qlerp_asym(double a, double b, double t) noexcept
+{
+    return a + t * (b - a);
+}

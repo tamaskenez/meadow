@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <random>
 
 namespace
 {
@@ -1017,3 +1018,116 @@ TEST(math, RunningStat_precondition_asserts)
     EXPECT_DEATH(rs(std::numeric_limits<double>::quiet_NaN()), "");
 }
 #endif
+
+namespace
+{
+// Random a, b in [-1e3, 1e3], from a fixed seed.
+template<class T>
+vector<pair<T, T>> random_ab_pairs(size_t n)
+{
+    std::mt19937 rng(12345);
+    std::uniform_real_distribution<T> dist(T(-1e3), T(1e3));
+    vector<pair<T, T>> r;
+    r.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+        r.emplace_back(dist(rng), dist(rng));
+    }
+    return r;
+}
+
+template<class T>
+void test_qlerp_common()
+{
+    // Values where every operation is exact.
+    for (auto qlerp :
+         {+[](T a, T b, T t) {
+              return qlerp_sym(a, b, t);
+          },
+          +[](T a, T b, T t) {
+              return qlerp_asym(a, b, t);
+          }}) {
+        EXPECT_EQ(qlerp(T(2), T(6), T(0)), T(2));
+        EXPECT_EQ(qlerp(T(2), T(6), T(0.25)), T(3));
+        EXPECT_EQ(qlerp(T(2), T(6), T(0.5)), T(4));
+        EXPECT_EQ(qlerp(T(2), T(6), T(1)), T(6));
+        EXPECT_EQ(qlerp(T(6), T(2), T(0.25)), T(5)); // Decreasing.
+        EXPECT_EQ(qlerp(T(3), T(3), T(0.7)), T(3));  // a == b.
+        // Extrapolation.
+        EXPECT_EQ(qlerp(T(2), T(6), T(-0.5)), T(0));
+        EXPECT_EQ(qlerp(T(2), T(6), T(1.5)), T(8));
+    }
+
+    // Close to the exact result everywhere, with a tolerance that scales with the magnitudes.
+    constexpr auto eps = std::numeric_limits<T>::epsilon();
+    for (auto [a, b] : random_ab_pairs<T>(1000)) {
+        for (T t : {T(0.1), T(0.3), T(0.5), T(0.77), T(0.999)}) {
+            const auto exact = std::lerp(double(a), double(b), double(t));
+            const auto tol = 4 * eps * (std::abs(a) + std::abs(b));
+            EXPECT_NEAR(qlerp_sym(a, b, t), exact, tol);
+            EXPECT_NEAR(qlerp_asym(a, b, t), exact, tol);
+        }
+    }
+}
+
+template<class T>
+void test_qlerp_sym()
+{
+    for (auto [a, b] : random_ab_pairs<T>(1000)) {
+        // Exact at both ends.
+        EXPECT_EQ(qlerp_sym(a, b, T(0)), a);
+        EXPECT_EQ(qlerp_sym(a, b, T(1)), b);
+    }
+}
+
+template<class T>
+void test_qlerp_asym()
+{
+    for (auto [a, b] : random_ab_pairs<T>(1000)) {
+        // Exact at t == 0, close at t == 1.
+        EXPECT_EQ(qlerp_asym(a, b, T(0)), a);
+        EXPECT_NEAR(qlerp_asym(a, b, T(1)), b, 4 * std::numeric_limits<T>::epsilon() * (std::abs(a) + std::abs(b)));
+
+        // Monotonic over consecutive representable t values.
+        for (T t0 : {T(0), T(0.3), T(0.5), T(0.9)}) {
+            T t = t0;
+            T prev = qlerp_asym(a, b, t);
+            for (int i = 0; i < 100; ++i) {
+                t = std::nextafter(t, T(2));
+                const T x = qlerp_asym(a, b, t);
+                if (b >= a) {
+                    EXPECT_GE(x, prev);
+                } else {
+                    EXPECT_LE(x, prev);
+                }
+                prev = x;
+            }
+        }
+    }
+}
+} // namespace
+
+TEST(math, qlerp_constexpr)
+{
+    static_assert(qlerp_sym(2.0f, 6.0f, 0.5f) == 4.0f);
+    static_assert(qlerp_sym(2.0, 6.0, 0.5) == 4.0);
+    static_assert(qlerp_asym(2.0f, 6.0f, 0.5f) == 4.0f);
+    static_assert(qlerp_asym(2.0, 6.0, 0.5) == 4.0);
+}
+
+TEST(math, qlerp_common)
+{
+    test_qlerp_common<float>();
+    test_qlerp_common<double>();
+}
+
+TEST(math, qlerp_sym)
+{
+    test_qlerp_sym<float>();
+    test_qlerp_sym<double>();
+}
+
+TEST(math, qlerp_asym)
+{
+    test_qlerp_asym<float>();
+    test_qlerp_asym<double>();
+}
