@@ -1,6 +1,6 @@
 # meadow
 
-[![CI](https://github.com/tamaskenez/meadow/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/tamaskenez/meadow/actions/workflows/ci.yml?query=branch%3Amaster)
+[![MacOS 10.15/11.0/26.0, Windows 2025, Ubuntu 26.04/gcc16](https://github.com/tamaskenez/meadow/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/tamaskenez/meadow/actions/workflows/ci.yml?query=branch%3Amaster)
 
 A C++ utility library covering the various areas our ongoing projects have needed.
 

@@ -20,6 +20,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 		-Wmisleading-indentation    # Warn when indentation does not reflect the block structure.
 		-Wnon-virtual-dtor          # Non-virtual destructors are found.
 		-Wnull-dereference          # Dereferencing a pointer may lead to undefined behavior.
+		-Wno-error=null-dereference # False positives in Eigen 5 headers with -O2 (GCC 16), not silenced by -isystem.
 		-Wold-style-cast           # C-style cast is used in a program.
 		-Woverloaded-virtual        # Overloaded virtual function names.
 		-Wredundant-decls           # Something is declared more than once in the same scope.
