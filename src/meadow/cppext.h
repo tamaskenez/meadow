@@ -375,15 +375,27 @@ constexpr auto ucast(From f)
 }
 
 template<class X, class Y>
-double div_dbl(X x, Y y)
+NODIS double div_dbl(X x, Y y)
 {
     return static_cast<double>(x) / static_cast<double>(y);
 }
 
 template<class X, class Y>
-float div_flt(X x, Y y)
+NODIS float div_flt(X x, Y y)
 {
     return static_cast<float>(x) / static_cast<float>(y);
+}
+
+template<class X, class Y>
+NODIS double mul_dbl(X x, Y y)
+{
+    return static_cast<double>(x) * static_cast<double>(y);
+}
+
+template<class X, class Y>
+NODIS float mul_flt(X x, Y y)
+{
+    return static_cast<float>(x) * static_cast<float>(y);
 }
 
 #if MEADOW_HAS_ABSL == 1
