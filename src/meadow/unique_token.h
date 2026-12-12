@@ -28,16 +28,14 @@ public:
     unique_token() = default;
     unique_token(const unique_token&) = delete;
     unique_token(unique_token&& y) noexcept
-        : valid_(y.valid_)
+        : valid_(std::exchange(y.valid_, false))
     {
-        y.valid_ = false;
     }
     unique_token& operator=(const unique_token&) = delete;
     unique_token& operator=(unique_token&& y) noexcept
     {
         if (this != &y) {
-            valid_ = y.valid_;
-            y.valid_ = false;
+            valid_ = std::exchange(y.valid_, false);
         }
         return *this;
     }
