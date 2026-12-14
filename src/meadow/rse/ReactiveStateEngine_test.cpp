@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <map>
+
 namespace
 {
 TEST(ReactiveStateEngine, computes_from_values)
@@ -217,7 +219,101 @@ TEST(ReactiveStateEngine, out_of_date_observer)
     EXPECT_EQ(num_c_calls, 2);
 }
 
+TEST(ReactiveStateEngine, change_observer)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    int num_calls = 0;
+    a.register_change_observer([&] {
+        ++num_calls;
+    });
+
+    // Called on each change, without reading the node.
+    a.set(2);
+    EXPECT_EQ(num_calls, 1);
+    a.set(3);
+    EXPECT_EQ(num_calls, 2);
+
+    // Not different.
+    a.set(3);
+    EXPECT_EQ(num_calls, 2);
+    EXPECT_EQ(a.exchange(3), 3);
+    EXPECT_EQ(num_calls, 2);
+
+    EXPECT_EQ(a.exchange(4), 3);
+    EXPECT_EQ(num_calls, 3);
+
+    // These don't compare.
+    a.set_as_different(4);
+    EXPECT_EQ(num_calls, 4);
+    a.mark_changed_get_ref() = 5;
+    EXPECT_EQ(num_calls, 5);
+}
+
+TEST(ReactiveStateEngine, change_observer_containers)
+{
+    ReactiveStateEngine engine;
+    rse::Value<std::map<int, int>> m;
+    rse::Value<vector<int>> v;
+    int num_m_calls = 0, num_v_calls = 0;
+    m.register_change_observer([&] {
+        ++num_m_calls;
+    });
+    v.register_change_observer([&] {
+        ++num_v_calls;
+    });
+    m.insert(pair(1, 2));
+    EXPECT_EQ(num_m_calls, 1);
+    m.insert(pair(1, 3)); // Already there.
+    EXPECT_EQ(num_m_calls, 1);
+    v.push_back(1);
+    EXPECT_EQ(num_v_calls, 1);
+}
+
+// Both kinds of observers are called by the same change, and the computed node is updated as usual.
+TEST(ReactiveStateEngine, change_observer_with_downstream_nodes)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    rse::Computed<int> b;
+    b.register_updater([&] {
+        return a.get() * 2;
+    });
+    int num_a_calls = 0, num_b_calls = 0;
+    a.register_change_observer([&] {
+        ++num_a_calls;
+    });
+    b.register_out_of_date_observer([&] {
+        ++num_b_calls;
+    });
+    EXPECT_EQ(b.get(), 2);
+    a.set(2);
+    EXPECT_EQ(num_a_calls, 1);
+    EXPECT_EQ(num_b_calls, 1);
+    EXPECT_EQ(b.get(), 4);
+}
+
 #ifndef NDEBUG
+TEST(ReactiveStateEngineDeathTest, change_observer_must_not_read)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1;
+    a.register_change_observer([&] {
+        (void)a.get();
+    });
+    EXPECT_DEATH(a.set(2), "");
+}
+
+TEST(ReactiveStateEngineDeathTest, change_observer_must_not_modify)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a = 1, other = 1;
+    a.register_change_observer([&] {
+        other.set(2);
+    });
+    EXPECT_DEATH(a.set(2), "");
+}
+
 // An out-of-date observer must not read or modify any node, enforced in debug builds.
 TEST(ReactiveStateEngineDeathTest, out_of_date_observer_must_not_read)
 {
@@ -287,5 +383,13 @@ TEST(ReactiveStateEngineDeathTest, out_of_date_observer_can_be_registered_once)
     rse::Computed<int> b;
     b.register_out_of_date_observer([] {});
     EXPECT_DEATH(b.register_out_of_date_observer([] {}), "");
+}
+
+TEST(ReactiveStateEngineDeathTest, change_observer_can_be_registered_once)
+{
+    ReactiveStateEngine engine;
+    rse::Value<int> a;
+    a.register_change_observer([] {});
+    EXPECT_DEATH(a.register_change_observer([] {}), "");
 }
 } // namespace

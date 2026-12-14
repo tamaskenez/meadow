@@ -4,9 +4,10 @@ ReactiveStateEngine* last_created_rse = nullptr;
 
 namespace rse
 {
-void NodeBase::set_timestamp_and_mark_downstream_nodes_out_of_date(Timestamp new_timestamp)
+void ValueNodeBase::set_timestamp_and_mark_downstream_nodes_out_of_date(Timestamp new_timestamp)
 {
     timestamp = new_timestamp;
+    rse->call_observer(change_observer_fn);
     for (auto* d : downstream_nodes) {
         d->mark_this_and_downstream_nodes_out_of_date();
     }
@@ -18,26 +19,11 @@ void ComputedNodeBase::mark_this_and_downstream_nodes_out_of_date()
     // without first making sure its upstream nodes are up-to-date.
     if (up_to_date) {
         up_to_date = false;
-        call_out_of_date_observer();
+        rse->call_observer(out_of_date_observer_fn);
         for (auto* d : downstream_nodes) {
             d->mark_this_and_downstream_nodes_out_of_date();
         }
     }
-}
-
-void ComputedNodeBase::call_out_of_date_observer()
-{
-    if (!out_of_date_observer_fn) {
-        return;
-    }
-#ifndef NDEBUG
-    CHECK(!rse->in_out_of_date_observer);
-    rse->in_out_of_date_observer = true;
-#endif
-    out_of_date_observer_fn();
-#ifndef NDEBUG
-    rse->in_out_of_date_observer = false;
-#endif
 }
 
 void NodeBase::add_downstream_node(ComputedNodeBase* cnb)
@@ -91,10 +77,25 @@ ReactiveStateEngine::~ReactiveStateEngine()
     }
 }
 
+void ReactiveStateEngine::call_observer(const function<void()>& observer_fn)
+{
+    if (!observer_fn) {
+        return;
+    }
+#ifndef NDEBUG
+    CHECK(!in_observer);
+    in_observer = true;
+#endif
+    observer_fn();
+#ifndef NDEBUG
+    in_observer = false;
+#endif
+}
+
 void ReactiveStateEngine::add_to_input_collector_if_needed(rse::UpstreamNode node)
 {
     // Every read goes through here.
-    DCHECK(!in_out_of_date_observer);
+    DCHECK(!in_observer);
     if (current_collector && !ra::contains(current_collector->upstream_nodes_collector, node)) {
         current_collector->upstream_nodes_collector.push_back(node);
     }
@@ -309,13 +310,13 @@ void ReactiveStateEngine::undoable_op_received(function<void()> undo_fn, functio
 
 void ReactiveStateEngine::mark_all_computed_nodes_out_of_date()
 {
-    DCHECK(!in_out_of_date_observer);
+    DCHECK(!in_observer);
     // Note that marking is single node out of date, without marking all downstream nodes out of date, is illegal.
     // Here we're marking all nodes out of date, that's why it's fine.
     for (auto* v : all_computed_nodes) {
         if (v->up_to_date) {
             v->up_to_date = false;
-            v->call_out_of_date_observer();
+            call_observer(v->out_of_date_observer_fn);
         }
         // Marking it out of date is not enough, it won't get updated if it thinks the oldest upstream is younger then
         // itself.

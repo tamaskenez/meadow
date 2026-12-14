@@ -63,7 +63,6 @@ protected:
     void add_downstream_node(ComputedNodeBase* downstream_node);
     // The node must have been added.
     void remove_downstream_node(ComputedNodeBase* downstream_node);
-    void set_timestamp_and_mark_downstream_nodes_out_of_date(Timestamp new_timestamp);
 
     ReactiveStateEngine* rse;
     const char* debug_name;
@@ -71,22 +70,52 @@ protected:
     vector<ComputedNodeBase*> downstream_nodes; // Variables depending on this variable.
 };
 
-class ComputedNodeBase;
+// The common, type-independent part of the `Value` nodes.
+class ValueNodeBase : public NodeBase
+{
+    friend class ::ReactiveStateEngine;
+
+public:
+    // `observer_fn` is called each time the value changes: when a modifier function which compares the values finds
+    // them different, and always by the ones which don't compare (e.g. `set_as_different`, `mark_changed_get_ref`).
+    // Unlike the out-of-date observer of the computed nodes, it doesn't depend on whether the node has been read.
+    //
+    // The same restrictions apply as to the out-of-date observers: it's called in the middle of the change (with
+    // `mark_changed_get_ref`, before the caller modifies the value), so it must not read or modify any node, only
+    // record that this node has changed.
+    void register_change_observer(function<void()> observer_fn)
+    {
+        CHECK(!change_observer_fn);
+        change_observer_fn = MOVE(observer_fn);
+    }
+
+protected:
+    explicit ValueNodeBase(const char* debug_name_arg)
+        : NodeBase(debug_name_arg)
+    {
+    }
+
+    // To be called on each change. Also calls `change_observer_fn` if set.
+    void set_timestamp_and_mark_downstream_nodes_out_of_date(Timestamp new_timestamp);
+
+    function<void()> change_observer_fn;
+};
+
 using UpstreamNode = variant<const rse::NodeBase*, const rse::ComputedNodeBase*>;
 
 class ComputedNodeBase : public NodeBase
 {
     friend class ::ReactiveStateEngine;
-    friend class NodeBase;
+    friend class ValueNodeBase;
 
 public:
     // `observer_fn` is called when the node goes from up-to-date to out-of-date. Nodes start out-of-date, so it's not
     // called until the node has been read, and after a call it's not called again until the node is read again.
     //
     // Note that the sole purpose of this observer is to extend the propagation of invalidation beyond the boundaries of
-    // the tree inside the ReactiveStateEngine, such as into an external, independent subsytem, like UI. That's why, and
-    // because the observer_fn is called in the middle of the invalidation: it must not read or modify any node, only
-    // record that this node has to be re-read later.
+    // the tree inside the ReactiveStateEngine, such as into an external, independent subsystem, like UI. That's why,
+    // and because the observer_fn is called in the middle of the invalidation: it must not read or modify any node,
+    // only record that this node has to be re-read later.
     void register_out_of_date_observer(function<void()> observer_fn)
     {
         CHECK(!out_of_date_observer_fn);
@@ -100,8 +129,6 @@ protected:
     }
 
     void mark_this_and_downstream_nodes_out_of_date();
-    // Calls `out_of_date_observer_fn` if set. In debug builds, makes the engine reject node accesses meanwhile.
-    void call_out_of_date_observer();
 
     bool up_to_date = false;
     // Set while compute_and_update_if_different_fn is running, to detect cycles.
@@ -167,16 +194,16 @@ private:
 // A node whose value is set from the outside. It has simple value semantics, can be set (through ReactiveStateEngine)
 // as a whole.
 template<class V>
-class Value : public NodeBase
+class Value : public ValueNodeBase
 {
 public:
     Value()
-        : NodeBase(typeid(V).name())
+        : ValueNodeBase(typeid(V).name())
     {
     }
 
     Value(V v_arg)
-        : NodeBase(typeid(V).name())
+        : ValueNodeBase(typeid(V).name())
         , v(MOVE(v_arg))
     {
     }
@@ -264,6 +291,7 @@ UpstreamNode as_upstream_node_pointer(T& x)
 
 class ReactiveStateEngine
 {
+    friend class rse::ValueNodeBase;
     friend class rse::ComputedNodeBase;
 
 public:
@@ -374,7 +402,7 @@ public:
     template<class K, class V>
     bool set(rse::Value<K>& k, V&& new_value)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         if (new_value == k.v) {
             return false;
         }
@@ -389,7 +417,7 @@ public:
     template<class K, class V>
     void set_as_different(rse::Value<K>& k, V&& new_value)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         k.v = std::forward<V>(new_value);
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
     }
@@ -398,7 +426,7 @@ public:
     template<class K, class V>
     K exchange(rse::Value<K>& k, V&& new_value)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         if (new_value == k.v) {
             return new_value;
         }
@@ -412,7 +440,7 @@ public:
     template<class K>
     K& mark_changed_get_ref(rse::Value<K>& k)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
         return k.v;
     }
@@ -421,7 +449,7 @@ public:
     template<class K, class Key, class Value>
     auto insert(rse::Value<K>& k, pair<Key, Value> new_value)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         auto itb = k.v.insert(MOVE(new_value));
         if (itb.second) {
             k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
@@ -433,7 +461,7 @@ public:
     template<class K, class Value>
     void push_back(rse::Value<K>& k, Value&& new_value)
     {
-        DCHECK(!in_out_of_date_observer);
+        DCHECK(!in_observer);
         k.v.push_back(std::forward<Value>(new_value));
         k.set_timestamp_and_mark_downstream_nodes_out_of_date(next_timestamp++);
     }
@@ -519,10 +547,10 @@ private:
     rse::ComputedNodeBase* current_collector = nullptr;
     // The initial timestamp of the nodes is 1, the first change must be newer.
     Timestamp next_timestamp = 2;
-    // Set while an out-of-date observer is running, debug builds only. Every function that reads or modifies a node
-    // DCHECKs that it's not set: an out-of-date observer must not do either, see `register_out_of_date_observer`.
+    // Set while an observer is running, debug builds only. Every function that reads or modifies a node DCHECKs that
+    // it's not set: an observer must not do either, see `register_out_of_date_observer`, `register_change_observer`.
     // Not under `#ifndef NDEBUG` to keep the layout independent of NDEBUG.
-    bool in_out_of_date_observer = false;
+    bool in_observer = false;
 #if 0
     optional<UndoRedoNodeBase> undoables_collector;
     deque<UndoRedoNode> undo_redo_history;
@@ -530,6 +558,8 @@ private:
 #endif
     std::unordered_set<rse::ComputedNodeBase*> all_computed_nodes;
 
+    // Calls `observer_fn` if set. In debug builds, rejects node accesses meanwhile.
+    void call_observer(const function<void()>& observer_fn);
     void add_to_input_collector_if_needed(rse::UpstreamNode node);
     static Timestamp max_upstream_timestamp(const rse::ComputedNodeBase& cnb);
     bool update_if_needed_core(const rse::ComputedNodeBase& cnb);
