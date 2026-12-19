@@ -115,6 +115,14 @@ The foundation the rest of the library is written with.
   any number of points (Eigen).
 - `RunningStat`: streaming count, mean, min, max, variance and standard deviation.
 
+### Rational numbers: `rational.h`
+
+`Rational`: an exact fraction with `int64_t` numerator and denominator, for example for note durations and positions
+on a beat grid. It's based on `boost::rational`, but overflow, a zero denominator and division by zero fail like
+`CHECK` in every build instead of being undefined behaviour or throwing. Values are always normalized, and comparison
+can't overflow. It works with integers on either side of the operators, `constexpr`, `format` (`"3/8"`), streams and
+`std::hash`.
+
 ### MATLAB-style numerics: `matlab.h`, `matlab_signal.h`, `matlab_statistics.h`
 
 Functions in the `matlab` namespace that behave like their MATLAB counterparts, which makes porting MATLAB prototypes
