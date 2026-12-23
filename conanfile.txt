@@ -5,7 +5,7 @@ eigen/5.0.1
 magic_enum/0.10.0
 sdl/3.4.16
 sdl_mixer/3.2.0
-boost/1.91.0
+boost/1.93.0
 fmt/12.2.1
 
 [generators]
